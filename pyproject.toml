@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aitells"
+version = "0.1.0"
+description = "Expose the features of a text that AI-writing detectors key on."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+pdf = ["pypdf>=4", "fonttools>=4"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "pypdf>=4", "fonttools>=4"]
+
+[project.scripts]
+aitells = "aitells.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aitells"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# Typographic quotes and dashes are part of what this tool inspects.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "eval/tools"]

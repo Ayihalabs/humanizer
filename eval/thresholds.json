@@ -1,0 +1,17 @@
+{
+  "CNT001": {"max_human_hit_rate": 0.35, "min_ai_hit_rate": 0.5},
+  "CNT005": {"max_human_hit_rate": 0.3, "min_ai_hit_rate": 0.4},
+  "FMT001": {"max_human_hit_rate": 0.05},
+  "FMT002": {"max_human_hit_rate": 0.15},
+  "FMT003": {"max_human_hit_rate": 0.15},
+  "LEX001": {"max_human_hit_rate": 0.2},
+  "LEX002": {"max_human_hit_rate": 0.15},
+  "STA001": {"max_human_hit_rate": 0.25, "min_ai_hit_rate": 0.25},
+  "STA004": {"max_human_hit_rate": 0.15, "min_ai_hit_rate": 0.15},
+  "STA005": {"max_human_hit_rate": 0.15, "min_ai_hit_rate": 0.3},
+  "STR001": {"max_human_hit_rate": 0.2},
+  "STR002": {"max_human_hit_rate": 0.2},
+  "STR003": {"max_human_hit_rate": 0.25, "min_ai_hit_rate": 0.15},
+  "STR005": {"max_human_hit_rate": 0.2, "min_ai_hit_rate": 0.25},
+  "STR006": {"max_human_hit_rate": 0.15}
+}

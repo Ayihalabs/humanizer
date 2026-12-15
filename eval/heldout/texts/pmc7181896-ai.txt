@@ -1,0 +1,22 @@
+Human motivation and emotion are rarely static. A stimulus that first evokes intense fear, pleasure, or arousal tends, with repetition and over time, to produce weaker primary reactions and progressively stronger after-reactions of the opposite sign. This regularity was formalized by Richard L. Solomon in his opponent-process theory of acquired motivation. According to the theory, any affective deviation from hedonic neutrality (the "a-process") automatically recruits a slower, sluggish counteracting "b-process." The b-process restores equilibrium and, with repeated exposure, grows in strength and duration. The theory has been used to explain phenomena as diverse as drug tolerance and withdrawal, the thrill that follows parachute jumping, attachment and grief, and the paradoxical attraction of aversive experiences. Despite this explanatory reach, opponent-process theory has remained largely a functional, behavioral account. Its links to the brain mechanisms that organize competing motivational states, and that determine which of them governs behavior at a given moment, are still only partly specified.
+
+A complementary perspective is offered by the Russian physiological tradition, in particular by A. A. Ukhtomsky's principle of the dominant. Ukhtomsky described the dominant as a temporarily prevailing focus of excitation in the nervous system. Such a focus has several defining properties:
+
+- heightened excitability;
+- persistence;
+- the capacity to summate incoming stimulation, even stimulation not directly related to it;
+- concurrent inhibition of competing reflex systems.
+
+On this view, behavior is not a simple sum of reflexes. It is organized by shifting constellations of nerve centers, each of which is able to subordinate the others. Opposition between dominants, and the inhibitory relations that accompany the formation of a new dominant, are therefore intrinsic to the principle. This invites a natural comparison with Solomon's opponent dynamics. Later work extended Ukhtomsky's ideas to the analysis of the human electroencephalogram (EEG). Spatial patterns of cortical activation, interhemispheric asymmetries, and anterior–posterior gradients of activity have been interpreted as electrophysiological correlates of dominant states that support particular forms of cognitive and emotional activity.
+
+Bringing these two frameworks together raises a concrete empirical question. When a person faces a task that is both intellectually demanding and emotionally threatening, which patterns of cortical dominance allow goal-directed cognition to prevail over competing affective reactions? And which patterns signal a failure of such regulation? University oral examinations provide an unusually suitable model for addressing this question. They combine a high and personally meaningful motivational stake with acute social-evaluative stress. They also require the rapid retrieval, organization, and verbal expression of complex knowledge under time pressure. Unlike most laboratory stressors, examinations carry real consequences for the participant, which gives them high ecological validity. They also typically follow a standardized sequence of anticipation, preparation, and response, which makes it possible to track the evolution of cortical states across distinct phases of a single adaptive episode.
+
+In the present study, we recorded EEG in students taking final course oral examinations under naturalistic conditions. We related the spatial organization of their cortical activity to examination outcomes. We focused specifically on indices of left-hemispheric and frontal dominance. These regions are widely implicated in verbal-analytic processing, executive control, and the regulation of emotional responses. They are therefore plausible substrates for the stable working dominant that successful performance would require.
+
+We pursue three aims:
+
+1. to identify cortical activation patterns that distinguish successful from unsuccessful performance under exam stress;
+2. to interpret these patterns within Ukhtomsky's dominant framework as markers of effective or impaired executive regulation of cognitive and motivational processes;
+3. to consider how such findings may help integrate opponent-process theory with contemporary neuroscience research on acquired motivation.
+
+We also discuss practical implications for educational and therapeutic interventions that take into account individual differences in neurocognitive adaptation to stressful challenges.

@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "stats": {
+    "characters": 605,
+    "words": 102,
+    "sentences": 11
+  },
+  "model": null,
+  "judge": null,
+  "measurements": [
+    {
+      "id": "mean_sentence_length",
+      "name": "Mean sentence length",
+      "value": 9.3,
+      "signal_id": null,
+      "threshold": null,
+      "flag_when": null,
+      "flagged": false
+    },
+    {
+      "id": "sentence_length_cv",
+      "name": "Sentence length variation",
+      "value": 0.53,
+      "signal_id": "STR002",
+      "threshold": 0.3,
+      "flag_when": "below",
+      "flagged": false
+    },
+    {
+      "id": "short_sentence_share",
+      "name": "Short sentences",
+      "value": 0.45,
+      "signal_id": null,
+      "threshold": null,
+      "flag_when": null,
+      "flagged": false
+    },
+    {
+      "id": "paragraph_length_cv",
+      "name": "Paragraph length variation",
+      "value": null,
+      "signal_id": "STR005",
+      "threshold": 0.3,
+      "flag_when": "below",
+      "flagged": false
+    },
+    {
+      "id": "lexical_variety",
+      "name": "Lexical variety",
+      "value": null,
+      "signal_id": "STA004",
+      "threshold": 0.78,
+      "flag_when": "at_or_above",
+      "flagged": false
+    },
+    {
+      "id": "hedges_per_1000_words",
+      "name": "Hedging words",
+      "value": null,
+      "signal_id": null,
+      "threshold": null,
+      "flag_when": null,
+      "flagged": false
+    },
+    {
+      "id": "em_dashes_per_1000_words",
+      "name": "Em dashes",
+      "value": null,
+      "signal_id": "FMT003",
+      "threshold": 4.0,
+      "flag_when": "at_or_above",
+      "flagged": false
+    },
+    {
+      "id": "expected_word_share",
+      "name": "Expected words",
+      "value": null,
+      "signal_id": null,
+      "threshold": null,
+      "flag_when": null,
+      "flagged": false
+    },
+    {
+      "id": "unsupported_per_1000_words",
+      "name": "Unsupported claims",
+      "value": null,
+      "signal_id": null,
+      "threshold": null,
+      "flag_when": null,
+      "flagged": false
+    }
+  ],
+  "findings": [
+    {
+      "signal_id": "FMT002",
+      "name": "markdown-residue",
+      "group": "formatting",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 0,
+      "end": 28,
+      "line": 1,
+      "column": 1,
+      "excerpt": "## The Future of Remote Work",
+      "message": "Markdown syntax left in prose."
+    },
+    {
+      "signal_id": "LEX002",
+      "name": "stock-phrases",
+      "group": "lexical",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 30,
+      "end": 57,
+      "line": 3,
+      "column": 1,
+      "excerpt": "In today's fast-paced world",
+      "message": "This stock phrase is over-represented in AI-generated text."
+    },
+    {
+      "signal_id": "LEX002",
+      "name": "stock-phrases",
+      "group": "lexical",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 71,
+      "end": 91,
+      "line": 3,
+      "column": 42,
+      "excerpt": "plays a crucial role",
+      "message": "This stock phrase is over-represented in AI-generated text."
+    },
+    {
+      "signal_id": "STR001",
+      "name": "negative-parallelism",
+      "group": "structural",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 123,
+      "end": 144,
+      "line": 3,
+      "column": 94,
+      "excerpt": "not just a trend, but",
+      "message": "Negative parallelism: the point is made by first denying something else."
+    },
+    {
+      "signal_id": "LEX001",
+      "name": "stock-vocabulary",
+      "group": "lexical",
+      "scope": "span",
+      "strength": "weak",
+      "start": 147,
+      "end": 161,
+      "line": 3,
+      "column": 118,
+      "excerpt": "transformative",
+      "message": "The word 'transformative' is over-represented in AI-generated text."
+    },
+    {
+      "signal_id": "CNT001",
+      "name": "vague-attribution",
+      "group": "content",
+      "scope": "span",
+      "strength": "weak",
+      "start": 193,
+      "end": 205,
+      "line": 3,
+      "column": 164,
+      "excerpt": "Studies show",
+      "message": "A claim is attributed to unnamed sources, with no citation in the sentence."
+    },
+    {
+      "signal_id": "STR001",
+      "name": "negative-parallelism",
+      "group": "structural",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 248,
+      "end": 285,
+      "line": 5,
+      "column": 1,
+      "excerpt": "This is not a perk. It is a strategy.",
+      "message": "Negative parallelism: the point is made by first denying something else."
+    },
+    {
+      "signal_id": "LEX001",
+      "name": "stock-vocabulary",
+      "group": "lexical",
+      "scope": "span",
+      "strength": "weak",
+      "start": 298,
+      "end": 303,
+      "line": 5,
+      "column": 51,
+      "excerpt": "delve",
+      "message": "The word 'delve' is over-represented in AI-generated text."
+    },
+    {
+      "signal_id": "LEX002",
+      "name": "stock-phrases",
+      "group": "lexical",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 325,
+      "end": 338,
+      "line": 5,
+      "column": 78,
+      "excerpt": "rich tapestry",
+      "message": "This stock phrase is over-represented in AI-generated text."
+    },
+    {
+      "signal_id": "LEX001",
+      "name": "stock-vocabulary",
+      "group": "lexical",
+      "scope": "span",
+      "strength": "weak",
+      "start": 330,
+      "end": 338,
+      "line": 5,
+      "column": 83,
+      "excerpt": "tapestry",
+      "message": "The word 'tapestry' is over-represented in AI-generated text."
+    },
+    {
+      "signal_id": "FMT002",
+      "name": "markdown-residue",
+      "group": "formatting",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 406,
+      "end": 423,
+      "line": 7,
+      "column": 1,
+      "excerpt": "**Key takeaway:**",
+      "message": "Markdown syntax left in prose."
+    },
+    {
+      "signal_id": "LEX002",
+      "name": "stock-phrases",
+      "group": "lexical",
+      "scope": "span",
+      "strength": "moderate",
+      "start": 424,
+      "end": 447,
+      "line": 7,
+      "column": 19,
+      "excerpt": "it is important to note",
+      "message": "This stock phrase is over-represented in AI-generated text."
+    },
+    {
+      "signal_id": "FMT001",
+      "name": "chatbot-boilerplate",
+      "group": "formatting",
+      "scope": "span",
+      "strength": "strong",
+      "start": 541,
+      "end": 558,
+      "line": 9,
+      "column": 1,
+      "excerpt": "I hope this helps",
+      "message": "Chatbot reply text left in the document."
+    },
+    {
+      "signal_id": "FMT001",
+      "name": "chatbot-boilerplate",
+      "group": "formatting",
+      "scope": "span",
+      "strength": "strong",
+      "start": 560,
+      "end": 585,
+      "line": 9,
+      "column": 20,
+      "excerpt": "Let me know if you'd like",
+      "message": "Chatbot reply text left in the document."
+    }
+  ],
+  "summary": {
+    "total": 14,
+    "by_signal": {
+      "CNT001": 1,
+      "FMT001": 2,
+      "FMT002": 2,
+      "LEX001": 3,
+      "LEX002": 4,
+      "STR001": 2
+    },
+    "by_group": {
+      "content": 1,
+      "formatting": 4,
+      "lexical": 7,
+      "structural": 2
+    },
+    "per_1000_words": 137.25
+  }
+}
