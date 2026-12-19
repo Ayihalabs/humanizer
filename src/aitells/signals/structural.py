@@ -12,7 +12,7 @@ from aitells.judge import TRIED_WITH, Passage, reports
 from aitells.matching import drop_overlaps
 from aitells.measures import paragraph_length_cv, sentence_length_cv
 from aitells.model import Finding, Group, Scope, Signal, Strength
-from aitells.registry import register
+from aitells.registry import register, threshold_of
 from aitells.text import Document, Span
 
 _SUBJECT = r"(?:it|this|that)"
@@ -34,6 +34,36 @@ _OPENS_NEGATED_RE = re.compile(rf"{_SUBJECT}{_NEGATED}\b", re.IGNORECASE)
 _OPENS_AFFIRMED_RE = re.compile(rf"{_SUBJECT}{_COPULA}\b(?!\s+not\b)", re.IGNORECASE)
 _FORM_C_MAX_WORDS = 15
 
+# French. Form A: "non seulement X, mais (aussi) Y" and "pas seulement X, mais Y".
+_NOT_JUST_BUT_RE_FR = re.compile(
+    r"\b(?:non\s+seulement|pas\s+(?:seulement|uniquement|simplement|juste))\b"
+    r".{1,100}?\bmais\b(?:\s+(?:aussi|également|encore)\b)?",
+    re.IGNORECASE | re.DOTALL,
+)
+_NEGATED_FR = r"(?:ce|cela|ça)\s+n['’](?:est|était)\s+pas"
+_AFFIRMED_FR = r"c['’](?:est|était)"
+_NOT_ABOUT_FR = r"il\s+ne\s+s['’]agit\s+pas"
+_BREAK = r"(?:[,;—–]|\s-)\s*"
+# French. Form B: "ce n'est pas X, c'est Y" and "il ne s'agit pas de X, mais de Y".
+_NOT_X_ITS_Y_RE_FR = re.compile(
+    rf"\b{_NEGATED_FR}\b.{{1,80}}?{_BREAK}{_AFFIRMED_FR}\b"
+    rf"|\b{_NOT_ABOUT_FR}\b.{{1,80}}?{_BREAK}(?:mais|il\s+s['’]agit)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+# French. Form C: "Ce n'est pas X. C'est Y." across two sentences.
+_OPENS_NEGATED_RE_FR = re.compile(rf"(?:{_NEGATED_FR}|{_NOT_ABOUT_FR})\b", re.IGNORECASE)
+_OPENS_AFFIRMED_RE_FR = re.compile(rf"(?:{_AFFIRMED_FR}|il\s+s['’]agit)\b", re.IGNORECASE)
+
+# Per language: the forms inside one sentence, then what opens each sentence of form C.
+_PARALLELISM = {
+    "en": ((_NOT_JUST_BUT_RE, _NOT_X_ITS_Y_RE), _OPENS_NEGATED_RE, _OPENS_AFFIRMED_RE),
+    "fr": (
+        (_NOT_JUST_BUT_RE_FR, _NOT_X_ITS_Y_RE_FR),
+        _OPENS_NEGATED_RE_FR,
+        _OPENS_AFFIRMED_RE_FR,
+    ),
+}
+
 MAX_UNIFORM_CV = 0.30
 MAX_UNIFORM_PARAGRAPH_CV = 0.30
 
@@ -45,9 +75,10 @@ _EVEN_RUN_LENGTHS_SHOWN = 20
 
 def _detect_negative_parallelism(doc: Document) -> list[Finding]:
     text = doc.text
+    inside, opens_negated, opens_affirmed = _PARALLELISM[doc.language]
     candidates: list[Span] = []
     for sentence in doc.sentences:
-        for pattern in (_NOT_JUST_BUT_RE, _NOT_X_ITS_Y_RE):
+        for pattern in inside:
             candidates.extend(
                 Span(m.start(), m.end())
                 for m in pattern.finditer(text, sentence.start, sentence.end)
@@ -57,8 +88,8 @@ def _detect_negative_parallelism(doc: Document) -> list[Finding]:
     ):
         if (
             first_words <= _FORM_C_MAX_WORDS
-            and _OPENS_NEGATED_RE.match(text, first.start, first.end)
-            and _OPENS_AFFIRMED_RE.match(text, second.start, second.end)
+            and opens_negated.match(text, first.start, first.end)
+            and opens_affirmed.match(text, second.start, second.end)
         ):
             candidates.append(Span(first.start, second.end))
     return [
@@ -74,7 +105,8 @@ def _detect_negative_parallelism(doc: Document) -> list[Finding]:
 
 def _detect_uniform_sentence_length(doc: Document) -> list[Finding]:
     cv = sentence_length_cv(doc)
-    if cv is None or cv >= MAX_UNIFORM_CV:
+    limit = threshold_of("STR002", doc.language)
+    if cv is None or cv >= limit:
         return []
     return [
         Finding(
@@ -82,14 +114,15 @@ def _detect_uniform_sentence_length(doc: Document) -> list[Finding]:
             0,
             len(doc.text),
             f"Sentence lengths vary little: coefficient of variation {cv:.2f} over "
-            f"{len(doc.sentences)} sentences (flagged below {MAX_UNIFORM_CV:.2f}).",
+            f"{len(doc.sentences)} sentences (flagged below {limit:.2f}).",
         )
     ]
 
 
 def _detect_uniform_paragraph_length(doc: Document) -> list[Finding]:
     cv = paragraph_length_cv(doc)
-    if cv is None or cv >= MAX_UNIFORM_PARAGRAPH_CV:
+    limit = threshold_of("STR005", doc.language)
+    if cv is None or cv >= limit:
         return []
     return [
         Finding(
@@ -97,7 +130,7 @@ def _detect_uniform_paragraph_length(doc: Document) -> list[Finding]:
             0,
             len(doc.text),
             f"Paragraph lengths vary little: coefficient of variation {cv:.2f} over "
-            f"{len(doc.paragraphs)} paragraphs (flagged below {MAX_UNIFORM_PARAGRAPH_CV:.2f}).",
+            f"{len(doc.paragraphs)} paragraphs (flagged below {limit:.2f}).",
         )
     ]
 
@@ -165,6 +198,7 @@ register(
             "She was not only late.",
             "It's not a bug. It's not a feature either.",
         ),
+        languages=("en", "fr"),
     )
 )
 
@@ -214,6 +248,7 @@ register(
         measure_id="paragraph_length_cv",
         threshold=MAX_UNIFORM_PARAGRAPH_CV,
         flag_when="below",
+        languages=("en", "fr"),
     )
 )
 

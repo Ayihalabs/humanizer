@@ -49,7 +49,31 @@ HEDGES: tuple[str, ...] = (
     "typically",
     "usually",
 )
-_HEDGES_RE = phrase_regex(HEDGES)
+HEDGES_FR: tuple[str, ...] = (
+    "a priori",
+    "dans certains cas",
+    "dans une certaine mesure",
+    "éventuellement",
+    "généralement",
+    "habituellement",
+    "il semble",
+    "il semblerait",
+    "parfois",
+    "peut-être",
+    "possiblement",
+    "potentiellement",
+    "pourrait",
+    "pourraient",
+    "probablement",
+    "relativement",
+    "semble",
+    "semblent",
+    "souvent",
+    "tend à",
+    "tendent à",
+    "vraisemblablement",
+)
+_HEDGES_RE = {"en": phrase_regex(HEDGES), "fr": phrase_regex(HEDGES_FR)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,8 +132,8 @@ def lexical_variety(doc: Document) -> float | None:
 
 def count_hedges(doc: Document) -> int:
     count = 0
-    for match in _HEDGES_RE.finditer(doc.text):
-        if match.group() == "May":
+    for match in _HEDGES_RE[doc.language].finditer(doc.text):
+        if doc.language == "en" and match.group() == "May":
             sentence = doc.sentence_at(match.start())
             if sentence is None or sentence.start != match.start():
                 continue  # the month, mid-sentence

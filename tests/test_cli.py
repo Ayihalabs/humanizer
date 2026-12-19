@@ -267,3 +267,79 @@ def test_paper_reader_usage_errors(
 def test_a_reader_is_for_pdf_files(paper: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["paper", str(paper), "--reader", "ollama:gemma4:e4b"]) == 2
     assert "--reader is for PDF files" in capsys.readouterr().err
+
+
+# --- languages (SPEC sections 6 and 15) ------------------------------------
+
+FRENCH = (
+    "Le chat est sur la table et il est noir. Il dort. " * 8 + "Il est important de noter ce point."
+)
+
+
+@pytest.fixture
+def french(tmp_path: Path) -> Path:
+    path = tmp_path / "texte.txt"
+    path.write_text(FRENCH, encoding="utf-8")
+    return path
+
+
+def test_the_language_is_detected_by_default(
+    french: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["analyze", str(french), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["language"] == {"code": "fr", "detected": True, "matches": True}
+    assert data["summary"]["by_signal"] == {"LEX002": 1}
+    assert main(["analyze", str(french)]) == 0
+    assert "\nLanguage: French (detected).\n" in capsys.readouterr().out
+
+
+def test_the_language_can_be_named(french: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["analyze", str(french), "--format", "json", "--language", "en"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["language"] == {"code": "en", "detected": False, "matches": False}
+    assert data["summary"]["total"] == 0
+    assert main(["analyze", str(french), "--language", "fr", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["language"]["detected"] is False
+
+
+def test_an_unknown_language_is_bad_usage(french: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["analyze", str(french), "--language", "de"])
+    assert stopped.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+
+
+def test_a_signal_not_set_for_the_language_is_bad_usage(
+    french: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["analyze", str(french), "--only", "STR002"]) == 2
+    assert "STR002 is not set for French text" in capsys.readouterr().err
+
+
+def test_a_judge_with_a_french_text_is_bad_usage_and_sends_nothing(
+    french: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a program was started")
+
+    monkeypatch.setattr("subprocess.run", never)
+    assert main(["analyze", str(french), "--judge", "claude:claude-opus-5-5"]) == 2
+    assert "tried on English text only" in capsys.readouterr().err
+
+
+def test_a_french_paper_report_names_its_language(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    paper = tmp_path / "article.md"
+    paper.write_text(f"# Titre\n\n## Introduction\n\n{FRENCH}\n", encoding="utf-8")
+    assert main(["paper", str(paper), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["language"] == {"code": "fr", "detected": True, "matches": True}
+    assert main(["paper", str(paper)]) == 0
+    assert "\nLanguage: French (detected).\n" in capsys.readouterr().out
+    assert main(["paper", str(paper), "--format", "html", "--language", "en"]) == 0
+    html = capsys.readouterr().out
+    assert '<p class="meta warn">Language: English (as asked). Fewer than 15%' in html
+    assert main(["paper", str(paper), "--format", "html"]) == 0
+    assert '<p class="meta">Language: French (detected).</p>' in capsys.readouterr().out

@@ -18,6 +18,7 @@ AI-generated.
 | `docs/SPEC.md` | Normative behaviour, hand-written |
 | `docs/SIGNALS.md` | Signal reference, generated from the registry |
 | `src/aitells/text.py` | Words, sentences, paragraphs, offsets (SPEC section 2) |
+| `src/aitells/languages.py` | The languages a text can be read in, and how one is chosen (SPEC section 15) |
 | `src/aitells/measures.py` | Document-level measurements (SPEC section 12) |
 | `src/aitells/predict.py` | A language model's guesses for each word (SPEC section 13) |
 | `src/aitells/ollama.py` | The local model server, for word guesses and for help reading a PDF; loopback only, and only when asked for |
@@ -29,8 +30,8 @@ AI-generated.
 | `src/aitells/paper/` | Paper ingest, a model's labels for a PDF's blocks, paper report, HTML view (SPEC sections 9 to 11) |
 | `examples/` | A synthetic sample paper |
 | `tests/` | Unit, spec-sync, golden and CLI tests |
-| `eval/dev/` | Development half of the corpus |
-| `eval/heldout/` | Held-out half; see the rule below |
+| `eval/dev/` | Development half of the corpus; the French texts are under `fr/` |
+| `eval/heldout/` | Held-out half, French under `fr/`; see the rule below |
 | `eval/tools/` | Scripts that build the corpus, measure other human text and measure PDF reading; the only code that uses the network |
 | `eval/work/` | The corpus scripts' working folder; not in git |
 
@@ -113,13 +114,15 @@ Only the repository owner merges.
 - The implementing agent MUST NOT read, list, search or copy anything under
   `eval/heldout/` except its `README.md`, and MUST NOT ask for per-document
   results from it.
-- The reviewer or CI runs `aitells eval eval/heldout/manifest.jsonl` and
-  reports aggregate numbers only.
+- The reviewer or CI runs `aitells eval eval/heldout/manifest.jsonl`, and
+  `aitells eval eval/heldout/fr/manifest.jsonl` for French, and reports
+  aggregate numbers only.
 - Thresholds and word lists are tuned on `eval/dev/` only.
 - The scripts in `eval/tools/` write both halves and print totals only. An
   implementing agent may run them, and MUST NOT open what they leave for the
   held-out half in the working folder `eval/work/` (`pairs.jsonl`, `cache/`,
-  and the `heldout` job and answer files).
+  and the `heldout` job and answer files), nor the same files of the French
+  corpus under `eval/work/fr/`.
 
 ## Definition of done
 

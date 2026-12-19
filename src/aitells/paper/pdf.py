@@ -17,7 +17,13 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from aitells.paper.headings import KNOWN_HEADINGS, bare_title, heading_level
+from aitells.paper.headings import (
+    FLOAT_NUMBER,
+    FLOAT_WORDS,
+    KNOWN_HEADINGS,
+    bare_title,
+    heading_level,
+)
 from aitells.paper.model import BlockKind, PaperError, RawBlock
 from aitells.text import WORD_RE
 
@@ -56,7 +62,7 @@ _PAGE_NUMBER_RE = re.compile(
 )
 _SENTENCE_END_RE = re.compile(r"[.!?][\"'”’)\]]*$")
 _HYPHEN_END_RE = re.compile(r"[^\W\d_]-$")
-FLOAT_LABEL_RE = re.compile(r"(?:figure|fig\.?|table|scheme|listing|algorithm)\s+\d", re.IGNORECASE)
+FLOAT_LABEL_RE = re.compile(rf"{FLOAT_WORDS}\s+{FLOAT_NUMBER}", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)

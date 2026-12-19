@@ -7,10 +7,12 @@ from __future__ import annotations
 from aitells.measures import VARIETY_WINDOW, expected_word_share, lexical_variety
 from aitells.model import Finding, Group, Scope, Signal, Strength
 from aitells.predict import EXPECTED_RANK, is_expected, lettered
-from aitells.registry import register
+from aitells.registry import register, threshold_of
 from aitells.text import Document
 
 MIN_HIGH_VARIETY = 0.78
+# French text repeats fewer words in a hundred than English text does, whoever wrote it.
+MIN_HIGH_VARIETY_FR = 0.75
 
 # The language models whose word scores the two signals below were set on.
 MODELS = ("ollama:gemma4:e4b",)
@@ -47,7 +49,8 @@ def _detect_low_perplexity(doc: Document) -> list[Finding]:
 
 def _detect_predictable_wording(doc: Document) -> list[Finding]:
     share = expected_word_share(doc)
-    if share is None or share < MIN_EXPECTED_SHARE:
+    limit = threshold_of("STA005", doc.language)
+    if share is None or share < limit:
         return []
     return [
         Finding(
@@ -55,14 +58,15 @@ def _detect_predictable_wording(doc: Document) -> list[Finding]:
             0,
             len(doc.text),
             f"Predictable wording: {share:.2f} of the words are among the language model's "
-            f"{EXPECTED_RANK} best guesses (flagged from {MIN_EXPECTED_SHARE:.2f}).",
+            f"{EXPECTED_RANK} best guesses (flagged from {limit:.2f}).",
         )
     ]
 
 
 def _detect_high_lexical_variety(doc: Document) -> list[Finding]:
     variety = lexical_variety(doc)
-    if variety is None or variety < MIN_HIGH_VARIETY:
+    limit = threshold_of("STA004", doc.language)
+    if variety is None or variety < limit:
         return []
     return [
         Finding(
@@ -70,7 +74,7 @@ def _detect_high_lexical_variety(doc: Document) -> list[Finding]:
             0,
             len(doc.text),
             f"Few words are repeated: lexical variety {variety:.2f} over windows of "
-            f"{VARIETY_WINDOW} words (flagged from {MIN_HIGH_VARIETY:.2f}).",
+            f"{VARIETY_WINDOW} words (flagged from {limit:.2f}).",
         )
     ]
 
@@ -97,6 +101,8 @@ register(
         measure_id="lexical_variety",
         threshold=MIN_HIGH_VARIETY,
         flag_when="at_or_above",
+        languages=("en", "fr"),
+        other_thresholds=(("fr", MIN_HIGH_VARIETY_FR),),
     )
 )
 

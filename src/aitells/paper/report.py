@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from aitells.judge import Judge
+from aitells.languages import describe
 from aitells.model import Scope
 from aitells.paper.model import Block, BlockKind, Paper
 from aitells.predict import Predictor
@@ -75,6 +76,7 @@ class PaperReport:
             "schema_version": base["schema_version"],
             "source": {"name": paper.name, "format": paper.format, "pages": paper.pages},
             "stats": base["stats"],
+            "language": base["language"],
             "model": base["model"],
             "judge": base["judge"],
             "reader": paper.reader.to_dict() if paper.reader else None,
@@ -109,6 +111,7 @@ def analyze_paper(
     cache: Path | None = None,
     judge: Judge | None = None,
     judge_cache: Path | None = None,
+    language: str | None = None,
 ) -> PaperReport:
     """Run the signals on the paper's analysed text.
 
@@ -126,6 +129,7 @@ def analyze_paper(
         cache=cache,
         judge=judge,
         judge_cache=judge_cache,
+        language=language,
     )
     return PaperReport(paper, report)
 
@@ -138,6 +142,7 @@ def render_text(paper_report: PaperReport) -> str:
     lines = [
         f"{source['name']} ({source['format']}{pages}): {summary['total']} {noun} in "
         f"{data['stats']['words']} words analysed ({summary['per_1000_words']:.2f} per 1000 words)",
+        describe(data["language"]),
     ]
     if paper_report.signals_not_run:
         lines.append(f"Signals not run: {', '.join(paper_report.signals_not_run)}")

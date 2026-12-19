@@ -31,7 +31,9 @@ content · span · weak
 
 A statement credited to studies, experts or common opinion that it does not name: 'studies have shown', 'it has been reported', 'is widely considered'. AI systems produce the shape of a sourced claim without a source.
 
-**False positives.** People write these too, usually with a citation in the sentence, which suppresses the finding. A citation in the next sentence is not seen, and an abstract or a news report carries none. In research-article Introductions this was found in 27 of 34 AI-written texts and 7 of 34 human-written ones; the AI texts were written with no sources at hand.
+**False positives.** People write these too, usually with a citation in the sentence, which suppresses the finding. A citation in the next sentence is not seen, and an abstract or a news report carries none. In research-article Introductions this was found in 27 of 34 AI-written texts and 7 of 34 human-written ones, and in French research-article Discussions in 29 of 30 and 12 of 30; the AI texts were written with no sources at hand.
+
+**Languages.** English, French.
 
 Flagged:
 
@@ -57,6 +59,8 @@ A claim about the world that a careful reader would want evidence for, made with
 
 **False positives.** People write such claims too: in the texts this was tried on, the judge found them in most human-written ones, about half as often. The judge is a model and can be wrong; its reason is shown so that it can be checked.
 
+**Languages.** English.
+
 **Needs a judge.** Run only with `--judge`, and only for `claude:claude-opus-5-5`. The text is sent to that model.
 
 ## CNT004 formulaic-statement
@@ -66,6 +70,8 @@ content · span · weak
 A sentence whose only job is to announce or sum up what the text does, in stock terms. A language model, acting as judge, points these out.
 
 **False positives.** Academic writing has many of these whoever writes it: in the texts this was tried on, the judge found one in a third of the human-written ones. The judge is a model and can be wrong; its reason is shown so that it can be checked.
+
+**Languages.** English.
 
 **Needs a judge.** Run only with `--judge`, and only for `claude:claude-opus-5-5`. The text is sent to that model.
 
@@ -77,6 +83,8 @@ A statement credited to people or work that the sentence does not name or cite: 
 
 **False positives.** In the texts this was tried on, the judge found one in 23 of 30 AI-written texts and in 5 of 32 human-written ones. The AI texts were written with no sources at hand, so they had nothing to cite; a text written with its sources can have fewer. A source named in the next sentence can be missed. The judge is a model and can be wrong; its reason is shown so that it can be checked.
 
+**Languages.** English.
+
 **Needs a judge.** Run only with `--judge`, and only for `claude:claude-opus-5-5`. The text is sent to that model.
 
 ## FMT001 chatbot-boilerplate
@@ -86,6 +94,8 @@ formatting · span · strong
 Text that only makes sense as a chatbot addressing its user, left in by copy-paste: offers to revise, self-descriptions, knowledge-cutoff disclaimers.
 
 **False positives.** Fires on documents that quote or discuss chatbot output, such as a paper about language models.
+
+**Languages.** English, French.
 
 Flagged:
 
@@ -104,6 +114,8 @@ formatting · span · moderate
 Markdown bold or emphasis markers, heading lines or bullet lines in text that is meant to be plain prose. Chatbots emit Markdown by default and it survives pasting.
 
 **False positives.** Meaningless for documents that are written in Markdown on purpose; disable the signal for those. Asterisks for emphasis and hyphens for list items are also old habits of plain-text email, and a list typed with hyphens in a word processor looks the same once it is a PDF.
+
+**Languages.** English, French.
 
 Flagged:
 
@@ -127,13 +139,17 @@ Em dashes used much more often than is typical. Current AI systems favour the em
 
 **False positives.** Many skilled human writers and some house styles use em dashes heavily. The thresholds are provisional.
 
+**Languages.** English.
+
 ## LEX001 stock-vocabulary
 
 lexical · span · weak
 
 Single words that appear far more often in AI-generated text than in human writing of the same kind.
 
-**False positives.** Every word on the list is ordinary English and some fields use them routinely. One occurrence means little; a cluster means more.
+**False positives.** Every word on the list is an ordinary word and some fields use them routinely. One occurrence means little; a cluster means more.
+
+**Languages.** English, French.
 
 Flagged:
 
@@ -153,6 +169,8 @@ Multi-word formulas that AI systems reach for by default: filler openers, inflat
 
 **False positives.** These are cliches, and people write cliches too, especially in marketing copy and student essays.
 
+**Languages.** English, French.
+
 Flagged:
 
 - `It is important to note the date.`
@@ -171,6 +189,8 @@ A sentence a language model could nearly have written itself: almost every word 
 
 **False positives.** Set phrases, definitions and plain statements of fact are predictable whoever writes them. The numbers hold for one model and were set on research-article Introductions; with another model the signal is not run.
 
+**Languages.** English.
+
 **Needs a language model.** Run only with `--model`, and only for `ollama:gemma4:e4b`.
 
 ## STA004 high-lexical-variety
@@ -181,6 +201,8 @@ An unusually wide spread of different words: within any 100 words, few are repea
 
 **False positives.** News and other writing dense with names and figures scores high, and so does a writer with a wide vocabulary: of 754 human texts in other genres, 29 reach the threshold. Measured on AI text of one genre from one model family.
 
+**Languages.** English, French.
+
 ## STA005 predictable-wording
 
 statistical · document · weak
@@ -188,6 +210,8 @@ statistical · document · weak
 Across the whole text, an unusually large share of the words are among a language model's five best guesses for what comes next. Text written by a language model is more predictable to another one than text written by a person on the same subject.
 
 **False positives.** Formulaic and heavily edited writing is predictable too, and so is writing in a field's standard phrases. The threshold holds for one model and was set on research-article Introductions; with another model the signal is not run.
+
+**Languages.** English.
 
 **Needs a language model.** Run only with `--model`, and only for `ollama:gemma4:e4b`.
 
@@ -198,6 +222,8 @@ structural · span · moderate
 A claim framed by first denying something nobody asserted: 'not just X, but Y', 'it's not X, it's Y', 'It's not X. It's Y.'
 
 **False positives.** A legitimate construction when the denied reading is one the reader really holds. It is the frequency that is telling.
+
+**Languages.** English, French.
 
 Flagged:
 
@@ -219,6 +245,8 @@ Sentences of nearly the same length throughout. Human prose tends to mix short a
 
 **False positives.** Abstracts, legal text and writing by careful non-native speakers are often uniform too. On a corpus of research-article Introductions this was about as common in human texts as in AI ones.
 
+**Languages.** English.
+
 ## STR003 rule-of-three
 
 structural · span · weak
@@ -226,6 +254,8 @@ structural · span · weak
 A list of exactly three parallel abstract words or phrases, such as qualities, aims or effects. A language model, acting as judge, points these out and leaves lists of three named things aside.
 
 **False positives.** People write these too. In the texts this was tried on, the judge found one in 13 of 30 AI-written texts and in 4 of 32 human-written ones, and most of the 13 came from two of the four models that wrote them. The judge is a model and can be wrong; its reason is shown so that it can be checked.
+
+**Languages.** English.
 
 **Needs a judge.** Run only with `--judge`, and only for `claude:claude-opus-5-5`. The text is sent to that model.
 
@@ -237,6 +267,8 @@ Paragraphs of nearly the same length throughout. Chatbots tend to answer in bloc
 
 **False positives.** Templated genres such as structured abstracts, product descriptions and exam answers are uniform by design. Checked on one corpus of research-article Introductions, where few human texts were long enough to test.
 
+**Languages.** English, French.
+
 ## STR006 even-sentence-run
 
 structural · span · weak
@@ -244,6 +276,8 @@ structural · span · weak
 Six or more sentences in a row of nearly the same length. This is where the low variation that detectors call low burstiness shows up in the text itself.
 
 **False positives.** Enumerations, procedures and parallel descriptions produce even runs in human writing too. On a corpus of research-article Introductions such runs were as rare in AI texts as in human ones.
+
+**Languages.** English.
 
 Flagged:
 
@@ -261,6 +295,8 @@ The last sentence of a paragraph, when it only repeats what the paragraph has al
 
 **False positives.** Common in human writing: in the texts this was tried on, the judge found one in 7 of 32 human-written texts and in 13 of 30 AI-written ones. The judge is a model and can be wrong; its reason is shown so that it can be checked.
 
+**Languages.** English.
+
 **Needs a judge.** Run only with `--judge`, and only for `claude:claude-opus-5-5`. The text is sent to that model.
 
 ## Measurements
@@ -273,7 +309,7 @@ Numbers that describe the whole text. They are always reported. Only those with 
 | `sentence_length_cv` | Sentence length variation | How much sentence lengths differ from one another. Lower means more uniform. | at least 10 sentences | STR002 flags below 0.30 |
 | `short_sentence_share` | Short sentences | Share of sentences with 7 words or fewer. Lower means fewer short sentences. | at least 10 sentences | none |
 | `paragraph_length_cv` | Paragraph length variation | How much paragraph lengths differ from one another. Lower means more uniform. | at least 6 paragraphs | STR005 flags below 0.30 |
-| `lexical_variety` | Lexical variety | Share of distinct words in a moving 100-word window. Lower means more repetition. | at least 200 words | STA004 flags at or above 0.78 |
+| `lexical_variety` | Lexical variety | Share of distinct words in a moving 100-word window. Lower means more repetition. | at least 200 words | STA004 flags at or above 0.78; in French, at or above 0.75 |
 | `hedges_per_1000_words` | Hedging words | Softening words such as may, might, often, typically. Higher means more hedging. | at least 200 words | none |
 | `em_dashes_per_1000_words` | Em dashes | Higher means heavier use. Flagged only when there are at least 3. | at least 200 words | FMT003 flags at or above 4.0 |
 | `expected_word_share` | Expected words | Share of words among a language model's five best guesses. Higher means more predictable wording. | at least 200 words and a language model | STA005 flags at or above 0.67 |

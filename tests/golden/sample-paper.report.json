@@ -10,6 +10,11 @@
     "words": 381,
     "sentences": 31
   },
+  "language": {
+    "code": "en",
+    "detected": true,
+    "matches": true
+  },
   "model": null,
   "judge": null,
   "reader": null,

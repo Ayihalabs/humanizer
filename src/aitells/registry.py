@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from aitells.languages import LANGUAGES
 from aitells.measures import FLAG_WHEN, get_measure
 from aitells.model import GROUP_PREFIXES, Scope, Signal
 
@@ -27,8 +28,21 @@ def register(signal: Signal) -> Signal:
             raise ValueError(f"{signal.id}: only document signals can use a measurement")
         if signal.threshold is None or signal.flag_when not in FLAG_WHEN:
             raise ValueError(f"{signal.id}: a measurement needs a threshold and a direction")
+    if not signal.languages or not set(signal.languages) <= set(LANGUAGES):
+        raise ValueError(f"{signal.id}: its languages must be among {LANGUAGES}")
+    for language, _ in signal.other_thresholds:
+        if signal.threshold is None or language not in signal.languages:
+            raise ValueError(f"{signal.id}: no threshold for {language!r}: not set for it")
     _REGISTRY[signal.id] = signal
     return signal
+
+
+def threshold_of(signal_id: str, language: str) -> float:
+    """A measurement-backed signal's threshold for a text read in ``language``."""
+    value = get_signal(signal_id).threshold_for(language)
+    if value is None:
+        raise ValueError(f"{signal_id} has no threshold")
+    return value
 
 
 def all_signals() -> list[Signal]:

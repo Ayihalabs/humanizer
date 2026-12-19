@@ -6,7 +6,8 @@ what makes results on them meaningful.
 - Implementing agents: do not open, list or search anything in this folder
   other than this file.
 - Reviewers and CI: run `aitells eval eval/heldout/manifest.jsonl` and share
-  aggregate numbers only.
+  aggregate numbers only. The French half is under `fr/` and the same rules
+  hold for it: `aitells eval eval/heldout/fr/manifest.jsonl`.
 
 The texts were put here by `eval/tools/build_corpus.py`, which assigns each
 pair of texts to a half from a hash of its identifier and prints totals only.

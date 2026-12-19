@@ -33,6 +33,11 @@ explanation of every signal that fired. References, captions, tables, code
 and small print are shown but not analysed. `--format json` gives the same
 data for other tools; the default is a plain-text listing.
 
+The paper can be in English or in French. The language is detected and named
+in the report; `--language en` or `--language fr` sets it by hand. Each
+language has its own word lists and thresholds, and a signal runs only in the
+languages it was measured in. The report itself is always in English.
+
 A PDF does not say which of its lines are headings, captions or tables. The
 reader works that out from type sizes and positions, and a model can check
 its work. `--reader` shows a model the first and last words of every block
@@ -123,7 +128,14 @@ corpus data to set it from.
 
 ## Limits
 
-- English only.
+- English and French only. A text in another language is read as English,
+  and the report says that it does not look like English.
+- French is newer and thinner than English. Eight of the eighteen signals
+  run on French text. Its numbers come from 60 pairs of Discussion sections
+  from three medical journals ([eval/README.md](eval/README.md)), and no
+  other French writing was measured, so nobody knows yet how often ordinary
+  French prose is flagged. The judge and the two language-model signals are
+  not run on French, and no French PDF has been read.
 - The two signals that use a language model were set for one model,
   `gemma4:e4b`, on one kind of text. With another model they are not run.
 - Most of what the judge points out is common in human papers too. The

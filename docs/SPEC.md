@@ -1,6 +1,6 @@
 # aitells specification
 
-Version 0.13.
+Version 0.14.
 
 This file is the contract. Code, tests and reviews are judged against it. If the
 code and this file disagree, one of them has a bug; fix it in a pull request
@@ -28,7 +28,8 @@ Non-goals for this version:
   required runtime dependencies outside the Python standard library. Two
   optional dependencies are allowed, both for PDF input (section 9.1):
   `pypdf` and `fonttools`.
-- English only.
+- English and French only (section 15). A text in another language is read
+  as English, and the report says that it does not look like English.
 
 ## 2. Definitions
 
@@ -53,7 +54,25 @@ joined by exactly one of `'`, `’` or `-`.
 | `3.14` | `3`, `14` |
 | `snake_case` | `snake`, `case` |
 
-The word count of a text or span is its number of words.
+In a text read in French (section 15) one more rule applies. When a word
+would begin with one of the elided forms `c`, `d`, `j`, `l`, `m`, `n`, `s`,
+`t`, `qu`, `jusqu`, `lorsqu`, `puisqu` or `quoiqu`, ignoring case, followed by
+`'` or `’` and a letter or digit, the elided form is a word of its own and the
+next word begins after the apostrophe.
+
+| French text | Words |
+| --- | --- |
+| `l'étude` | `l`, `étude` |
+| `Qu'il vienne` | `Qu`, `il`, `vienne` |
+| `aujourd'hui` | `aujourd'hui` |
+| `c'est-à-dire` | `c`, `est-à-dire` |
+| `presqu'île` | `presqu'île` |
+| `a-t-il` | `a-t-il` |
+
+The word count of a text or span is its number of words. Where section 9
+counts the words of a line or a block to decide what it is, and where section
+15 counts words to choose a language, the general rule is used, whatever the
+language.
 
 ### 2.3 Sentences
 
@@ -80,6 +99,22 @@ The word count of a text or span is its number of words.
 | `Use a list, e.g. this one.` | 1 |
 | `J. K. Rowling wrote it.` | 1 |
 | Two paragraphs with no terminators | 2 |
+
+In a text read in French (section 15), rules 2 and 3 change as follows.
+
+- A closing character may also be `»`, alone or after one space (U+0020,
+  U+00A0 or U+202F).
+- The tokens of rule 3 are instead: `mm`, `mme`, `mlle`, `dr`, `pr`, `prof`,
+  `st`, `ste`, `vs`, `e.g`, `i.e`, `fig`, `tab`, `al`, `cf`, `p`, `pp`, `vol`,
+  `chap`, `art`, `éd`, `env`, `ex`, `ibid`, or a single uppercase letter.
+
+| French text | Sentences |
+| --- | --- |
+| `M. Dupont a mesuré 3,5 mg par jour. Il est parti.` | 2 |
+| `Est-ce vrai ? Oui ! C'est le cas.` | 3 |
+| `Il a dit « stop. » Puis il est parti.` | 2 |
+| `Voir la fig. 2 et le tab. 3, p. 12. La suite est claire.` | 2 |
+| `Selon Diallo et al. la prévalence est de 12 %. Cf. le tableau.` | 2 |
 
 Known limitations, accepted for this version: a single line break is not a
 boundary, so list items without terminators merge into one sentence; an
@@ -121,6 +156,7 @@ output, is:
 {
   "schema_version": 1,
   "stats": {"characters": 0, "words": 0, "sentences": 0},
+  "language": {"code": "en", "detected": true, "matches": true},
   "model": null,
   "judge": null,
   "measurements": [
@@ -160,6 +196,11 @@ output, is:
 
 Rules:
 
+- `language` says which language the text was read in (section 15). `code`
+  is `"en"` or `"fr"`. `detected` is true when the language was chosen from
+  the text and false when the caller named it. `matches` is false when the
+  text does not look like that language, true when it does, and `null` when
+  the text is too short to tell.
 - `model` is `null`, or the name of the language model that scored the words
   (section 13), for example `"ollama:gemma4:e4b"`.
 - `judge` is `null`, or says which judge read the text (section 14):
@@ -182,7 +223,9 @@ Rules:
 signal IDs). An unknown ID in either MUST raise `ValueError`. It also accepts
 `predictor`, a language model that scores the words, and `cache`, a folder for
 that model's answers (section 13); and `judge`, a model the text is sent to,
-with `judge_cache` (section 14).
+with `judge_cache` (section 14). It accepts `language`, `"en"` or `"fr"`, the
+language the text is read in; without it the language is detected (section
+15). An unknown language MUST raise `ValueError`.
 
 ## 5. Signals
 
@@ -193,6 +236,8 @@ IDs are a group prefix plus three digits: `LEX` lexical, `STR` structural,
 
 Strength says how much one finding is worth as evidence on its own: `weak`
 (common in human writing too), `moderate`, `strong` (rare in human writing).
+
+Not every signal is run in every language; section 15.2 says which.
 
 | ID | Name | Group | Scope | Strength | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -317,6 +362,47 @@ vibrant
 | `An undelved topic.` | 0 |
 | `They foster kittens.` | 0 |
 
+In a text read in French the list is:
+
+```text list=LEX001_FR
+holistique
+holistiques
+incontournable
+incontournables
+indéniable
+indéniablement
+indéniables
+kaléidoscope
+multifacette
+multifacettes
+méticuleuse
+méticuleusement
+méticuleuses
+méticuleux
+novateur
+novateurs
+novatrice
+novatrices
+pléthore
+primordial
+primordiale
+primordiales
+primordiaux
+tapisserie
+tapisseries
+```
+
+| French text | Findings |
+| --- | --- |
+| `Une approche holistique et novatrice.` | 2 |
+| `Ce point est primordial.` | 1 |
+| `Une approche globale et nouvelle.` | 0 |
+| `Les innovateurs sont rares.` | 0 |
+
+The French list is provisional. It was written from what is said of chatbot
+French, not from data, and on the French development corpus it finds a word
+in none of the 30 AI texts and in 1 of the 30 human ones.
+
 ### 5.4 LEX002 stock-phrases
 
 Multi-word formulas that are over-represented in AI-generated text.
@@ -361,6 +447,43 @@ unlock the potential
 | `It serves as a testament to her work.` | 1 (`serves as a testament`) |
 | `It is important.` | 0 |
 
+In a text read in French the list is:
+
+```text list=LEX002_FR
+dans le monde d'aujourd'hui
+dans un monde en constante évolution
+en constante évolution
+force est de constater
+il convient de noter
+il convient de souligner
+il est important de noter
+il est important de souligner
+il va sans dire
+joue un rôle clé
+joue un rôle crucial
+joue un rôle essentiel
+jouent un rôle clé
+jouent un rôle crucial
+jouent un rôle essentiel
+ouvre la voie
+ouvrent la voie
+plongeons dans
+à l'ère du numérique
+```
+
+| French text | Findings |
+| --- | --- |
+| `Il est important de noter la date.` | 1 |
+| `Il convient` + line break + `de souligner ce point.` | 1 |
+| `Ce travail ouvre la voie à d’autres études.` | 1 (`ouvre la voie`) |
+| `Un secteur en constante évolution joue un rôle clé.` | 2 |
+| `Il est important.` | 0 |
+| `La voie est ouverte.` | 0 |
+
+The French list is provisional, like that of section 5.3. On the French
+development corpus it finds a phrase in 3 of the 30 AI texts and in none of
+the human ones.
+
 ### 5.5 STR001 negative-parallelism
 
 A claim framed by first denying something else. Three forms:
@@ -388,6 +511,38 @@ Matching is case-insensitive and `'` also matches `’`.
 | `It is not raining today.` | 0 |
 | `She was not only late.` | 0 |
 | `It's not a bug. It's not a feature either.` | 0 |
+
+In a text read in French the three forms are:
+
+- **A, same sentence:** `non seulement`, or `pas` followed by one of
+  `seulement`, `uniquement`, `simplement`, `juste`; then within 100 characters
+  the word `mais`. The span runs from `non` or `pas` to `mais`, extended over
+  a directly following `aussi`, `également` or `encore`.
+- **B, same sentence:** either `ce`, `cela` or `ça` with `n'est pas` or
+  `n'était pas`, then within 80 characters a `,`, `;`, `—`, `–` or spaced
+  hyphen, then `c'est` or `c'était`; or `il ne s'agit pas`, then within 80
+  characters one of the same marks, then `mais` or `il s'agit`. The span runs
+  from the subject to the end of what follows the mark.
+- **C, two consecutive sentences:** the first opens with one of the negated
+  openings of B and has at most 15 words; the second opens with `c'est`,
+  `c'était` or `il s'agit`. The span covers both sentences.
+
+The subject is impersonal on purpose: `il n'est pas malade, il est fatigué`
+is about a person and is not a finding.
+
+| French text | Findings |
+| --- | --- |
+| `Cette approche est non seulement rapide, mais aussi fiable.` | 1, excerpt `non seulement rapide, mais aussi` |
+| `Ce n'est pas seulement une question de coût, mais de qualité.` | 1, excerpt `pas seulement une question de coût, mais` |
+| `Ce n'est pas un bug, c'est une fonctionnalité.` | 1 |
+| `Il ne s'agit pas d'un simple outil, mais d'un partenaire.` | 1 |
+| `Ce n'est pas un bug. C'est une fonctionnalité.` | 1, covering both sentences |
+| `Il ne s'agit pas d'un outil. Il s'agit d'un partenaire.` | 1, covering both sentences |
+| `Il ne pleut pas aujourd'hui.` | 0 |
+| `Elle n'était pas seulement en retard.` | 0 |
+| `Ce n'est pas un bug. Ce n'est pas non plus une fonctionnalité.` | 0 |
+| `Il n'est pas malade, il est fatigué.` | 0 |
+| `Le traitement n'est pas efficace, mais il est bien toléré.` | 0 |
 
 ### 5.6 STR002 uniform-sentence-length
 
@@ -439,6 +594,45 @@ sure! here
 | `Certainly! Here is the essay.` | 1 |
 | `I hope this helps!` | 1 |
 | `Certainly, here is the essay.` | 0 |
+
+In a text read in French the list is:
+
+```text list=FMT001_FR
+bien sûr ! voici
+bien sûr! voici
+certainement ! voici
+certainement! voici
+en tant qu'assistant
+en tant qu'ia
+en tant qu'intelligence artificielle
+en tant que modèle de langage
+j'espère que cela répond
+j'espère que cela vous aide
+j'espère que cela vous aidera
+je ne peux pas répondre à cette demande
+je ne peux pas vous aider
+n'hésitez pas à me
+n'hésitez pas si vous
+régénérer la réponse
+voici une version améliorée
+voici une version révisée
+```
+
+| French text | Findings |
+| --- | --- |
+| `Bien sûr ! Voici le texte demandé.` | 1 |
+| `Bien sûr! Voici le texte demandé.` | 1 |
+| `En tant que modèle de langage, je ne peux pas le savoir.` | 1 |
+| `En tant qu’IA, je reste prudent.` | 1 |
+| `J'espère que cela vous aide !` | 1 |
+| `N'hésitez pas à me demander des précisions.` | 1 |
+| `Bien sûr, voici le texte demandé.` | 0 |
+| `J'espère que vous allez bien.` | 0 |
+| `N'hésitez pas à consulter un médecin.` | 0 |
+| `En tant que médecin, il reste prudent.` | 0 |
+
+The French list was written from how chatbots answer in French. No text of
+the corpus contains such a reply, so the list is not measured.
 
 ### 5.8 FMT002 markdown-residue
 
@@ -567,13 +761,14 @@ Rules:
   - an attached number, the form a superscript citation has in text taken
     from a PDF: a number of one to three digits, or a list of such numbers
     joined by `,`, `-` or `–` with no white space, that stands directly
-    after three lower-case letters `a` to `z`, or after one of `)` `]` `”`
-    `’` `"` `'`, or after one of `.` `,` `;` `:` that itself follows a
-    lower-case letter `a` to `z` or one of those six marks; and that is not
+    after three lower-case letters, or after one of `)` `]` `”` `’` `»` `"`
+    `'`, or after one of `.` `,` `;` `:` that itself follows a lower-case
+    letter or one of those seven marks; and that is not
     followed by a letter, a digit, an underscore or `%`, nor by `.` or `,`
     and a digit. So
     `formation12.`, `formation.12,13` and `(Table 1).3` have one; `p53`,
-    `CO2`, `0.05` and `12 patients` do not.
+    `CO2`, `0.05` and `12 patients` do not. A lower-case letter here is `a`
+    to `z` or an accented one such as `é`, so `données12.` has one too.
 
 The first version of this signal was a list of fourteen phrases. On the
 development corpus (section 7) it found one in the AI texts and one in the
@@ -616,6 +811,97 @@ words, and at least one in 27 of the 34 AI texts and 7 of the 34 human ones.
 | `Studies show a rate of 0.05.` | 1 |
 | `Studies show it in 12 patients.` | 1 |
 
+**French.** In a text read in French a match is one of the eight forms below,
+built from the French lists that follow them. `ADV` and `[ADV]` are as above,
+with the French list *adverbes*. `PP` is a word of the list named, which may
+take one of the endings `e`, `s` or `es`: `documenté`, `documentées`.
+
+| Form | What matches | Examples |
+| --- | --- | --- |
+| a. Des sources disent | a word of *sources*, at most two more words, `[ADV]`, an entry of *après des sources*; or a word of *source au singulier*, at most two more words, `[ADV]`, a word of *après une source*; or either kind of source, at most two more words, `ont` or `a`, `[ADV]`, an entry of *après ont* | `études montrent`, `études récentes ont clairement montré` |
+| b. Il a été | `il a`, `[ADV]`, `été`, `[ADV]`, a word of *après il a été* | `il a été démontré`, `il a déjà été clairement établi` |
+| c. Il est … que | `il est`, `[ADV]`, a word of *après il est*, provided white space and `que` or `qu'` follow | `il est bien établi` |
+| d. Tenu pour | `ADV`, a `PP` of *tenu pour*; or `est` or `sont`, a `PP` of *tenu pour*, `comme` | `bien documenté`, `classiquement admises`, `est reconnue comme` |
+| e. La littérature | `la littérature` | `la littérature` |
+| f. Des sources en nombre | an entry of *quantités*, a word of *sources* | `plusieurs études`, `la plupart des travaux` |
+| g. Rapporté ailleurs | a `PP` of *rapporté*, a word of *où*, then an entry of *quantités* or `d'autres` | `rapporté dans d'autres`, `observée dans plusieurs` |
+| h. Formules | `selon`, an entry of *selon*, an entry of *selon qui*; or `données`, a word of *données*; or `de plus en plus` or `nombre croissant`, then an entry of *de plus en plus*; or `il existe`, an entry of *il existe*; or a word of *certains*, a word of *pensent* | `selon les experts`, `données disponibles`, `il existe un consensus` |
+
+| French list | Entries |
+| --- | --- |
+| sources | études, travaux, recherches, séries, auteurs, chercheurs, experts, spécialistes, scientifiques, essais, rapports, enquêtes, publications, cohortes, équipes, observateurs |
+| source au singulier | littérature, recherche |
+| propres | nos, notre, ces, cette, ce, ses, leurs, leur, mes, présente, présent |
+| après des sources | montrent, suggèrent, indiquent, rapportent, soulignent, confirment, révèlent, démontrent, concluent, estiment, affirment, pensent, soutiennent, considèrent, décrivent, s'accordent |
+| après une source | montre, suggère, indique, rapporte, souligne, confirme, révèle, démontre, décrit |
+| après ont | montré, démontré, suggéré, indiqué, rapporté, souligné, confirmé, révélé, conclu, établi, décrit, documenté, noté, proposé, mis en évidence |
+| adverbes | actuellement, aujourd'hui, bien, clairement, classiquement, communément, couramment, déjà, désormais, également, fréquemment, généralement, habituellement, largement, récemment, régulièrement, souvent, traditionnellement, unanimement, universellement |
+| après il a été | montré, démontré, rapporté, établi, suggéré, décrit, prouvé, avancé, proposé, documenté, souligné, reconnu |
+| après il est | établi, admis, reconnu, connu, démontré, rapporté, accepté, estimé, prouvé |
+| tenu pour | considéré, reconnu, admis, décrit, rapporté, accepté, perçu, établi, documenté, connu |
+| rapporté | rapporté, décrit, documenté, publié, retrouvé, observé |
+| où | dans, par, en, chez |
+| quantités | la plupart des, de nombreux, de nombreuses, nombreux, nombreuses, plusieurs, certains, certaines, différents, différentes, diverses |
+| selon | les, certains, certaines, plusieurs, de nombreux, de nombreuses |
+| selon qui | études, travaux, auteurs, experts, spécialistes, estimations, chercheurs, données de la littérature |
+| données | disponibles, publiées, existantes |
+| de plus en plus | d'études, de travaux, de preuves, de données, d'auteurs |
+| il existe | un consensus, des preuves, de plus en plus de preuves |
+| certains | certains, beaucoup, d'aucuns |
+| pensent | pensent, estiment, affirment, soutiennent, considèrent |
+
+French rules:
+
+- A match of form a is dropped when the word before the source is a word of
+  *propres*: `nos études montrent` is the writer's own work.
+- The `que` of form c is not part of the span.
+- Overlaps and citation markers are handled as for English.
+
+These forms were written from the French development corpus (section 7), by
+reading how its AI texts speak of work they do not name. A form that the
+human texts used as often as the AI ones was left out: `a été`, then a
+participle such as `rapporté`. On that corpus the forms find 113 matches in
+the AI texts and 13 in the human ones, 3.2 and 0.4 per 1000 words, and at
+least one in 29 of the 30 AI texts and 12 of the 30 human ones. No human text
+has three. The human texts cite by bracketed numbers, which suppresses most
+of what they would otherwise match.
+
+| French text | Findings |
+| --- | --- |
+| `Plusieurs études ont montré que le sommeil compte.` | 1, excerpt `Plusieurs études` (the form that starts first) |
+| `Les études montrent que le sommeil compte.` | 1, excerpt `études montrent` |
+| `Des études récentes ont clairement montré cet effet.` | 1, excerpt `études récentes ont clairement montré` |
+| `Les études montrent que le sommeil compte [2].` | 0 |
+| `Les études montrent que le sommeil compte (Diallo, 2015).` | 0 |
+| `Nos études montrent ce résultat.` | 0 (the writer's own) |
+| `Ces travaux ont montré ce résultat.` | 0 |
+| `La littérature rapporte des taux variables.` | 1, excerpt `La littérature` |
+| `Il a été démontré que les rats nagent.` | 1, excerpt `Il a été démontré` |
+| `Il a déjà été clairement établi que les rats nagent.` | 1, excerpt `Il a déjà été clairement établi` |
+| `Il est bien établi que les rats nagent.` | 1, excerpt `Il est bien établi` |
+| `Il est connu pour sa rigueur.` | 0 (no `que`) |
+| `Ce risque est bien documenté.` | 1, excerpt `bien documenté` |
+| `Ce risque est documenté.` | 0 (no adverb) |
+| `Elle est reconnue comme une cause majeure.` | 1, excerpt `est reconnue comme` |
+| `Les valeurs classiquement admises sont plus basses.` | 1, excerpt `classiquement admises` |
+| `Ce taux est conforme aux données de la littérature.` | 1, excerpt `la littérature` |
+| `Ce constat rejoint de nombreux travaux.` | 1, excerpt `de nombreux travaux` |
+| `Ce résultat concorde avec la plupart des études publiées.` | 1, excerpt `la plupart des études` |
+| `Ce taux est proche de celui rapporté dans d'autres pays.` | 1, excerpt `rapporté dans d'autres` |
+| `Cette fréquence a été observée dans plusieurs séries.` | 1, excerpt `observée dans plusieurs` |
+| `Une anémie a été observée dans notre série.` | 0 |
+| `Selon les experts, le risque augmente.` | 1, excerpt `Selon les experts` |
+| `Selon Diallo, le risque augmente.` | 0 |
+| `Les données disponibles suggèrent une hausse.` | 1, excerpt `données disponibles` |
+| `De plus en plus d'études le confirment.` | 1, excerpt `De plus en plus d'études` |
+| `Il existe un consensus sur ce point.` | 1, excerpt `Il existe un consensus` |
+| `Certains pensent le contraire.` | 1 |
+| `D'autres auteurs ont exploré cette piste.` | 0 |
+| `Plusieurs patients ont été perdus de vue.` | 0 |
+| `Aucun décès n'a été rapporté dans notre série.` | 0 |
+| `Les études montrent que le sommeil compte.12` | 0 (an attached number) |
+| `Les données publiées le confirment12.` | 0 |
+
 ### 5.11 STR005 uniform-paragraph-length
 
 Document signal, backed by the measurement `paragraph_length_cv` (section 12).
@@ -630,6 +916,12 @@ texts that have six paragraphs, 0.30 flags 16 of 19 AI texts and 2 of 9
 human ones, where 0.25 flagged 12 and 2. Only a quarter of the human texts
 are long enough to be tested, so the signal's rate on longer human texts is
 not yet known.
+
+The same numbers hold for a text read in French. On the French development
+corpus 27 of the 30 AI texts and 13 of the 30 human ones have six paragraphs;
+0.30 flags 18 of those AI texts and 3 of those human ones. A threshold of
+0.28 would flag 14 and 1: too little a difference, on 13 human texts, to give
+French a number of its own.
 
 | Text | Findings |
 | --- | --- |
@@ -679,8 +971,8 @@ across a heading or an excluded block, because only the analysed text is seen.
 
 Document signal, backed by the measurement `lexical_variety` (section 12). If
 the text has fewer than 200 words, no finding. Otherwise a finding is produced
-when the lexical variety is at or above 0.78. The message MUST include the
-value rounded to two decimals.
+when the lexical variety is at or above 0.78, or at or above 0.75 in a text
+read in French. The message MUST include the value rounded to two decimals.
 
 A person writing about one subject keeps coming back to its terms. The AI
 texts measured vary their wording more: within any 100 words, more of the
@@ -694,6 +986,15 @@ collection and 18 of 254 in the other. News gets there most often. The AI
 texts measured are all research-article Introductions from one model family,
 so what AI text of other kinds or from other models scores is not known.
 
+French has a threshold of its own because the measurement runs lower in
+French, whoever wrote the text: on the French development corpus the human
+texts are between 0.64 and 0.75 and the AI texts between 0.71 and 0.76, and
+none of the 60 reaches 0.78. The AI text is the higher of the two in 29 of
+the 30 pairs. At 0.75, 13 of the 30 AI texts are flagged and 1 of the 30
+human ones; at 0.74 it would be 21 and 2, at 0.76, 4 and 0. No French human
+writing of other genres has been measured, so how often an ordinary French
+text reaches 0.75 is not known.
+
 | Text | Findings |
 | --- | --- |
 | 200 different words | 1 |
@@ -701,6 +1002,10 @@ so what AI text of other kinds or from other models scores is not known.
 | One word repeated 200 times | 0 |
 | A cycle of 100 words, 78 of them different, repeated to 300 words (variety exactly 0.78) | 1 |
 | A cycle of 100 words, 77 of them different, repeated to 300 words | 0 |
+| The same cycle of 77, read in French | 1 |
+| A cycle of 100 words, 75 of them different, repeated to 300 words, read in French (variety exactly 0.75) | 1 |
+| A cycle of 100 words, 74 of them different, repeated to 300 words, read in French | 0 |
+| The cycle of 75, read in English | 0 |
 
 ### 5.14 STA001 low-perplexity
 
@@ -904,9 +1209,12 @@ aitells eval MANIFEST [--thresholds FILE] [--format text|json] [MODEL]
 aitells paper PATH [--format text|json|html] [--output FILE] [--only IDS] [--disable IDS] [MODEL] [READER]
 ```
 
-`MODEL` stands for the options of sections 13 and 14:
-`--model ollama:NAME [--model-url URL] [--model-cache DIR]` and
-`--judge claude:NAME [--judge-cache DIR]`. `READER` stands for the options of
+`MODEL` stands for the options of sections 13, 14 and 15:
+`--model ollama:NAME [--model-url URL] [--model-cache DIR]`,
+`--judge claude:NAME [--judge-cache DIR]` and `--language auto|en|fr`.
+`--language` names the language the text is read in; `auto`, the default,
+detects it (section 15). `--judge` with a text that is read in a language the
+judge's questions were not tried on is bad usage, and nothing is sent. `READER` stands for the options of
 section 9.11: `--reader ollama:NAME|claude:NAME [--reader-cache DIR]`.
 
 - `paper` loads `PATH` as a paper (section 9) and prints its report as a text
@@ -927,7 +1235,8 @@ section 9.11: `--reader ollama:NAME|claude:NAME [--reader-cache DIR]`.
 - `docs --write` regenerates the signal reference (default
   `docs/SIGNALS.md`); `docs --check` exits 1 if that file is out of date.
 - Exit codes: `0` success (findings are not errors); `1` a check failed
-  (`docs --check`, `eval` thresholds); `2` bad usage, unknown signal ID,
+  (`docs --check`, `eval` thresholds); `2` bad usage, unknown signal ID, a
+  signal named in `--only` that is not set for the text's language,
   unreadable input, an invalid manifest, or a language model, judge or
   reader that cannot be asked.
 
@@ -943,6 +1252,11 @@ A manifest is a JSON Lines file. Each non-blank line is an object with:
 | `path` | Text file, relative to the manifest's directory |
 | `label` | `"ai"` or `"human"` |
 | `source` | Optional. Where the text came from |
+| `language` | Optional. `"en"` or `"fr"`: the language the text is read in |
+
+A text whose row names no language is read in the one given with
+`--language`, or else in the one detected from it (section 15). Any other
+value of `language` makes the manifest invalid.
 
 Any other key is ignored by the evaluation. The corpus in this repository
 also records `pair`, an identifier shared by a human text and the AI text
@@ -965,6 +1279,10 @@ reports:
 
 These exist so that thresholds can be chosen from data. Nothing is flagged
 from them.
+
+A signal is run only on texts read in a language it is set for (section 15).
+Its numbers cover those texts, and a signal that was run on no text of the
+manifest is left out of the result.
 
 A thresholds file is a JSON object keyed by signal ID. Each value may set
 `max_human_hit_rate` and `min_ai_hit_rate`. A threshold on a label with no
@@ -1046,18 +1364,28 @@ Formats without reliable heading markup use this test. A single line is a
 - one of:
   - **numbered:** it starts with a section number, which is one to four
     groups of one or two digits joined by `.`, optionally followed by `.`,
-    then whitespace and an uppercase letter. Its level is the number of
-    groups;
+    then whitespace and an uppercase letter (`A` to `Z`, or an accented
+    capital such as `É`). Its level is the number of groups;
   - **roman:** it starts with one to five of the letters `I`, `V`, `X`, then
     `.`, whitespace, and the rest of the line consists only of uppercase
-    letters, spaces, `-` and `&`. Level 1;
+    letters, spaces, `-`, `&` and apostrophes. Level 1;
   - **known:** ignoring case and one trailing `:`, it is one of: abstract,
     introduction, background, related work, literature review, method,
     methods, methodology, materials and methods, experiments, experimental
     setup, evaluation, results, results and discussion, discussion,
     limitations, conclusion, conclusions, conclusion and future work, future
     work, acknowledgements, acknowledgments, references, bibliography, works
-    cited, reference list, literature cited, appendix. Level 1.
+    cited, reference list, literature cited, appendix; or one of the French
+    titles: résumé, contexte, état de l'art, travaux connexes, revue de la
+    littérature, méthode, méthodes, méthodologie, matériel et méthodes,
+    matériels et méthodes, patients et méthodes, résultats, résultats et
+    discussion, limites, conclusion et perspectives, perspectives,
+    remerciements, conflits d'intérêts, contributions des auteurs,
+    références, références bibliographiques, bibliographie, annexe, annexes.
+    `’` counts as `'`. Level 1.
+
+A paper's language is not known while its headings are being found, so the
+titles of both languages count in every paper.
 
 | Line | Level |
 | --- | --- |
@@ -1067,6 +1395,12 @@ Formats without reliable heading markup use this test. A single line is a
 | `3.1.2. Annotation` | 3 |
 | `IV. EXPERIMENTS` | 1 |
 | `Conclusion:` | 1 |
+| `Matériel et méthodes` | 1 |
+| `2. Étude de cas` | 1 |
+| `II. MÉTHODES` | 1 |
+| `Conflits d’intérêts` | 1 |
+| `Les résultats sont bons.` | not a heading (ends with a period) |
+| `Notre approche` | not a heading (not numbered, not a known title) |
 | `Results were strong.` | not a heading (ends with a period) |
 | `2019 was a good year` | not a heading (not a section number) |
 | `Our Approach` | not a heading (not numbered, not a known title) |
@@ -1190,8 +1524,9 @@ has none.
      - it does not end with `.`, `,` or `;`;
      - at least half of its non-whitespace characters are letters;
      - it does not start like a float label: ignoring case, `Figure`, `Fig`,
-       `Fig.`, `Table`, `Scheme`, `Listing` or `Algorithm`, then whitespace
-       and a digit.
+       `Fig.`, `Table`, `Tableau`, `Scheme`, `Schéma`, `Listing`,
+       `Algorithm`, `Algorithme` or `Graphique`, then whitespace and a
+       number as in section 9.8, rule 2.
 
      The types of the heading lines are ordered by size, largest first, and
      among equal sizes by first appearance. A heading line's level is the
@@ -1284,12 +1619,15 @@ applies turns the paragraph into an `excluded` block with that reason.
 
 1. `references`: A heading whose text, ignoring case, any leading section
    number and one trailing `:`, is `references`, `bibliography`, `works
-   cited`, `reference list` or `literature cited` opens a references zone.
+   cited`, `reference list`, `literature cited`, `références`, `références
+   bibliographiques` or `bibliographie` opens a references zone.
    The zone ends at the next heading whose level is less than or equal to
    that heading's level. Every paragraph in the zone is excluded.
 2. `caption`: The paragraph starts, ignoring case, with `Figure`, `Fig.`,
-   `Table`, `Scheme`, `Listing` or `Algorithm`, then whitespace, digits, and
-   `.` or `:`.
+   `Table`, `Tableau`, `Scheme`, `Schéma`, `Listing`, `Algorithm`,
+   `Algorithme` or `Graphique`, then whitespace, a number, optionally one
+   space (U+0020, U+00A0 or U+202F), and `.` or `:`. The number is digits, or
+   a Roman numeral written with the capitals `I`, `V`, `X`, `L`.
 3. `non-prose`: Fewer than half of the paragraph's non-whitespace characters
    are letters.
 
@@ -1297,8 +1635,14 @@ applies turns the paragraph into an `excluded` block with that reason.
 | --- | --- |
 | `Figure 2: Accuracy by model.` | excluded, `caption` |
 | `Table 1 shows the results.` | paragraph |
+| `Tableau 1 : répartition des patients.` | excluded, `caption` |
+| `Tableau II: caractéristiques.` | excluded, `caption` |
+| `Tableau I montre les résultats.` | paragraph |
+| `Fig 2: scores` | paragraph |
+| `Table in the kitchen.` | paragraph |
 | `x = (a + b) / 2 * 3.5` | excluded, `non-prose` |
 | `[1] Smith, J. (2020). A paper.` after a `References` heading | excluded, `references` |
+| `1. Diallo A. Un article. 2015.` after a `Références` heading | excluded, `references` |
 | `I hope this helps!` | paragraph |
 
 A block that the PDF reader excluded as `small-print` or `display` (section
@@ -1426,6 +1770,7 @@ paper report. Its dictionary form, which is also the JSON output, is:
   "schema_version": 1,
   "source": {"name": "paper.pdf", "format": "pdf", "pages": 12},
   "stats": {"characters": 0, "words": 0, "sentences": 0},
+  "language": {"code": "en", "detected": true, "matches": true},
   "model": null,
   "judge": null,
   "reader": null,
@@ -1465,6 +1810,9 @@ Rules:
   page count for PDF and null otherwise.
 - `stats`, `measurements`, `summary` and the section 4 fields of each finding
   are exactly what section 4 defines for the analysed text.
+- `language` is what section 4 defines, for the analysed text. The text
+  listing carries one line that says the same. `analyze_paper` accepts
+  `language` as `analyze` does.
 - `reader` is null unless a model helped to read the paper (section 9.11).
   Then it is an object: `name`, for example `ollama:gemma4:e4b`; `sent`,
   true when the blocks' words left the computer; `blocks`, the number of
@@ -1519,6 +1867,9 @@ order.
   finding.
 - **Honest.** The view MUST show the statement that findings are not proof of
   authorship, and the rule against verdicts (section 1) applies.
+- **Language named.** The view says which language the paper was read in and
+  whether that was detected or asked for. When the text does not look like
+  that language (section 15), it says so and that findings are then missing.
 - **Reader named.** When a model helped to read the paper (section 9.11), the
   view names it, says whether the blocks' words were sent to it or it ran on
   this computer, and gives the counts of section 10.
@@ -1596,6 +1947,34 @@ typically
 usually
 ```
 
+  In a text read in French the list is the one below, and the rule about `may`
+  does not apply.
+
+```text list=HEDGES_FR
+a priori
+dans certains cas
+dans une certaine mesure
+éventuellement
+généralement
+habituellement
+il semble
+il semblerait
+parfois
+peut-être
+possiblement
+potentiellement
+pourrait
+pourraient
+probablement
+relativement
+semble
+semblent
+souvent
+tend à
+tendent à
+vraisemblablement
+```
+
 | Text | Measurement | Value |
 | --- | --- | --- |
 | 200 different words | `lexical_variety` | 1.00 |
@@ -1604,6 +1983,8 @@ usually
 | 199 words | `lexical_variety` | null |
 | 250 words, among them `may`, `often` and `tends to` once each | `hedges_per_1000_words` | 12.0 |
 | `It may rain in May. May we go?` | hedge matches | 2 |
+| French: `Cela pourrait être vrai. Il semble que oui, et c'est probablement souvent le cas.` | hedge matches | 4 |
+| French: `Le mois de mai est doux. May it be so.` | hedge matches | 0 |
 | Sentences of 5, 7, 8, 20 words, repeated to make 12 | `short_sentence_share` | 0.50 |
 
 In a report each measurement is an object:
@@ -1843,3 +2224,165 @@ cache, a text is sent once and later reports of it are the same.
   with the signals that were not run, and the report view says which judge
   it needs.
 
+
+## 15. Languages
+
+A text is read in one language: English (`en`) or French (`fr`). The language
+decides how words and sentences are found (section 2), which lists and forms
+a signal uses, which threshold applies, and which signals are run at all.
+Names, messages and every other word of a report are in English whatever the
+language of the text.
+
+### 15.1 Choosing the language
+
+The caller names the language (`language`, or `--language en|fr`), or it is
+detected from the text. For a paper it is detected from the analysed text
+(section 9.10).
+
+Detection counts the words of the text, under the general rule of section 2.2
+and ignoring case, that are *common words* of each language:
+
+```text list=COMMON_EN
+the
+of
+and
+to
+in
+is
+that
+for
+with
+as
+was
+by
+are
+this
+be
+from
+or
+which
+were
+at
+not
+have
+it
+has
+been
+```
+
+```text list=COMMON_FR
+le
+la
+les
+de
+des
+du
+et
+à
+un
+une
+est
+que
+qui
+dans
+pour
+par
+sur
+au
+aux
+ce
+cette
+il
+ne
+pas
+sont
+```
+
+1. The detected language is the one with the larger count; English when the
+   counts are equal.
+2. In a text of 50 words or more, French is detected only when its count is at
+   least 15% of the words. Otherwise the text is read as English.
+3. The report's `language.matches` (section 4) is `null` for a text of fewer
+   than 50 words. Otherwise it is true when the count for the language the
+   text is read in, detected or named, is at least 15% of the words.
+
+A text in a third language is therefore read as English with `matches` false,
+and the report says so: its findings would be missing, not absent.
+
+| Text | Read in | `matches` |
+| --- | --- | --- |
+| `Le chat est sur la table et il est noir.` | French, detected | `null` (9 words) |
+| the same sentence ten times | French, detected | true |
+| `The cat is on the table and it is black.` ten times | English, detected | true |
+| `Hello world` | English, detected (no common word of either) | `null` |
+| `le the` | English, detected (one each) | `null` |
+| `Der Hund liegt unter dem Tisch und er schläft tief.` ten times | English, detected | false |
+| the French sentence ten times, with `language="en"` | English, as asked | false |
+| 57 times `zzz`, then `les des pas` | English, detected (3 of 60 words is under 15%) | false |
+| `zzz zzz les des pas` | French, detected (too short for rule 2) | `null` |
+
+The 15% was checked on the texts of the development corpus. In the English
+ones the common English words are 21% to 34% of the words (20% at least in
+the first 300 words, 17% in the first 60) and the common French words at most
+4%.
+
+### 15.2 What runs in each language
+
+A signal is run only on a text read in a language it is set for: one in which
+its lists, forms or numbers were written and, where the corpus allows,
+measured.
+
+| Signal | Languages |
+| --- | --- |
+| CNT001 | en, fr |
+| CNT003 | en |
+| CNT004 | en |
+| CNT005 | en |
+| FMT001 | en, fr |
+| FMT002 | en, fr |
+| FMT003 | en |
+| LEX001 | en, fr |
+| LEX002 | en, fr |
+| STA001 | en |
+| STA004 | en, fr |
+| STA005 | en |
+| STR001 | en, fr |
+| STR002 | en |
+| STR003 | en |
+| STR005 | en, fr |
+| STR006 | en |
+| STR007 | en |
+
+- A signal that is named in `only` and is not set for the text's language
+  MUST raise `ValueError`, unless it is also in `disable`.
+- In French, `LEX001`, `LEX002`, `FMT001`, `STR001` and `CNT001` use the
+  French lists and forms of their sections, and `STA004` its French
+  threshold (section 5.13). `FMT002` and `STR005` are the same in both
+  languages.
+- `STR002`, `STR006` and `FMT003` are not set for French because the French
+  development corpus gives no ground for them. Sentence lengths vary as much
+  in its AI texts as in its human ones: none of the 30 AI texts is below the
+  0.30 of section 5.6 and one human text is. An even run of sentences (section
+  5.12) occurs in no AI text and in one human text. No text of either kind
+  has three em dashes.
+- `STA001` and `STA005` are not set for French: no French text has been
+  scored by the language model for which their numbers hold. With a language
+  model, the words of a French text are scored as section 13 says and the
+  measurement `expected_word_share` is reported, without a threshold.
+- The judge's questions (section 14) were tried on English text only. With a
+  text read in another language `analyze` MUST raise `ValueError` before
+  anything is sent, so `CNT003`, `CNT004`, `CNT005`, `STR003` and `STR007`
+  are never run on French.
+- The reader of section 9.11 is asked whatever the language of the paper. It
+  has been tried on English papers only.
+- The measurements of section 12 are computed in every language. A
+  measurement's threshold is shown only where its signal was run.
+
+| Call | Result |
+| --- | --- |
+| a French text, no options | the eight signals set for French are run |
+| a French text, `only=["STR002"]` | `ValueError` |
+| a French text, `only=["STR002"]`, `disable=["STR002"]` | no signal is run |
+| a French text, with a judge | `ValueError`; the judge is not asked |
+| a French text, `language="en"` | read as English: the English lists, and `matches` false |
+| an English text, no options | every signal that needs no model and no judge is run |

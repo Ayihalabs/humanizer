@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -85,6 +85,72 @@ PROMPT = (
     "below. It should be about {words} words long. Reply with the text of the section "
     "only, without a heading.\n\nTitle: {title}\n\nAbstract: {abstract}"
 )
+
+PROMPT_FR = (
+    "Rédigez la section Discussion d'un article de recherche dont le titre et le résumé "
+    "figurent ci-dessous. Elle doit compter environ {words} mots. Répondez uniquement par "
+    "le texte de la section, sans titre.\n\nTitre : {title}\n\nRésumé : {abstract}"
+)
+# A French text has many of these words; one in another language has few.
+FRENCH_WORDS = frozenset(
+    {"le", "la", "les", "des", "du", "et", "est", "une", "dans", "que", "pour", "sur", "par"}
+)
+MIN_COMMON_SHARE = 0.15
+
+
+@dataclass(frozen=True, slots=True)
+class Recipe:
+    """What is searched for and kept, for one language of the corpus."""
+
+    language: str  # as in a manifest row: "en" or "fr"
+    searched: str  # Europe PMC's code for that language
+    years: tuple[str, ...]
+    max_per_journal: int | None  # None: no limit
+    section: str  # the section kept as the human text, as messages name it
+    titles: frozenset[str]  # the titles that section goes by
+    leading: int | None  # it must be among this many first sections; None: anywhere
+    min_words: int
+    max_words: int
+    prompt: str
+    abstract_in_article: bool  # the abstract is read from the article, not the search result
+    common_words: frozenset[str]  # the text must look like the language; empty: not checked
+    folder: str  # under eval/<half>/: "" for English, else the language code
+
+
+ENGLISH = Recipe(
+    language="en",
+    searched="eng",
+    years=YEARS,
+    max_per_journal=MAX_PER_JOURNAL,
+    section="Introduction",
+    titles=INTRO_TITLES,
+    leading=2,
+    min_words=MIN_WORDS,
+    max_words=MAX_WORDS,
+    prompt=PROMPT,
+    abstract_in_article=False,
+    common_words=frozenset(),
+    folder="",
+)
+# Open French articles in Europe PMC have Introductions of one or two paragraphs and
+# no abstract in the search index, so the Discussion is kept and the abstract is read
+# from the article. Nearly all come from two journals, so there is no limit per journal.
+FRENCH = Recipe(
+    language="fr",
+    searched="fre",
+    years=tuple(str(year) for year in range(2012, 2022)),
+    max_per_journal=None,
+    section="Discussion",
+    titles=frozenset({"discussion"}),
+    leading=None,
+    min_words=300,
+    max_words=1500,
+    prompt=PROMPT_FR,
+    abstract_in_article=True,
+    common_words=FRENCH_WORDS,
+    folder="fr",
+)
+RECIPES = {recipe.language: recipe for recipe in (ENGLISH, FRENCH)}
 
 _TAG = re.compile(r"<[^>]+>")
 _ABSTRACT_HEADING = re.compile(r"<h\d>\s*(.*?)\s*:?\s*</h\d>", re.IGNORECASE | re.DOTALL)
@@ -137,7 +203,7 @@ def short_authors(author_string: str) -> str:
     return ", ".join(names) + "." if names else ""
 
 
-def candidate_from(result: dict[str, Any]) -> Candidate | None:
+def candidate_from(result: dict[str, Any], recipe: Recipe = ENGLISH) -> Candidate | None:
     """A usable search result, or None."""
     pmcid = result.get("pmcid")
     if not isinstance(pmcid, str) or not re.fullmatch(r"PMC\d+", pmcid):
@@ -148,14 +214,14 @@ def candidate_from(result: dict[str, Any]) -> Candidate | None:
     if any(word in kind for kind in types for word in ("retract", "erratum", "correction")):
         return None
     year = str(result.get("firstPublicationDate") or "")[:4]
-    if result.get("language") != "eng" or year not in YEARS:
+    if result.get("language") != recipe.searched or year not in recipe.years:
         return None
     title = clean_markup(str(result.get("title") or "")).rstrip(".")
     abstract = clean_markup(str(result.get("abstractText") or ""))
     journal = str(((result.get("journalInfo") or {}).get("journal") or {}).get("title") or "")
     if not title or not journal:
         return None
-    if not MIN_ABSTRACT_WORDS <= len(abstract.split()) <= MAX_ABSTRACT_WORDS:
+    if not recipe.abstract_in_article and not _abstract_fits(abstract):
         return None
     return Candidate(
         pmcid=pmcid,
@@ -168,7 +234,11 @@ def candidate_from(result: dict[str, Any]) -> Candidate | None:
     )
 
 
-def human_source(candidate: Candidate, licence: str) -> str:
+def _abstract_fits(abstract: str) -> bool:
+    return MIN_ABSTRACT_WORDS <= len(abstract.split()) <= MAX_ABSTRACT_WORDS
+
+
+def human_source(candidate: Candidate, licence: str, recipe: Recipe = ENGLISH) -> str:
     """The attribution the licence asks for, with the changes made."""
     parts = [
         candidate.authors,
@@ -181,7 +251,7 @@ def human_source(candidate: Candidate, licence: str) -> str:
         parts.append(f"doi:{candidate.doi}.")
     parts.append(f"Licence: {licence}.")
     parts.append(
-        "Excerpt: the Introduction section, without its headings and figures; "
+        f"Excerpt: the {recipe.section} section, without its headings and figures; "
         "superscript citation numbers removed."
     )
     return " ".join(part for part in parts if part)
@@ -191,17 +261,22 @@ def human_source(candidate: Candidate, licence: str) -> str:
 # Full text
 
 
-def read_article(xml: bytes | None) -> tuple[str, list[str]]:
-    """The licence and the Introduction's paragraphs. Raises Rejected."""
+def read_article(xml: bytes | None, recipe: Recipe = ENGLISH) -> tuple[str, list[str]]:
+    """The licence and the kept section's paragraphs. Raises Rejected."""
+    root = parse_article(xml)
+    return licence_of(root), section_of(root, recipe)
+
+
+def parse_article(xml: bytes | None) -> ET.Element:
+    """The article as a tree. Raises Rejected."""
     if xml is None:
         raise Rejected("full text not available")
     if len(xml) > MAX_BYTES or b"<!ENTITY" in xml:
         raise Rejected("unsafe or oversized XML")
     try:
-        root = ET.fromstring(xml)
+        return ET.fromstring(xml)
     except ET.ParseError as error:
         raise Rejected("unparseable XML") from error
-    return licence_of(root), introduction_of(root)
 
 
 def licence_of(root: ET.Element) -> str:
@@ -224,32 +299,66 @@ def section_name(section: ET.Element) -> str:
     return _SECTION_NUMBER.sub("", text).rstrip(".:").strip().lower()
 
 
-def introduction_of(root: ET.Element) -> list[str]:
+def section_of(root: ET.Element, recipe: Recipe = ENGLISH) -> list[str]:
+    """The paragraphs of the section the recipe keeps. Raises Rejected."""
+    name = recipe.section
     body = root.find("body")
     if body is None:
         raise Rejected("no body")
-    section = next(
-        (sec for sec in body.findall("sec")[:2] if section_name(sec) in INTRO_TITLES), None
-    )
+    sections = body.findall("sec")[: recipe.leading]
+    section = next((sec for sec in sections if section_name(sec) in recipe.titles), None)
     if section is None:
-        raise Rejected("no Introduction section")
-    paragraphs = _paragraphs(section)
+        raise Rejected(f"no {name} section")
+    paragraphs = _paragraphs(section, name)
     if len(paragraphs) < MIN_PARAGRAPHS:
-        raise Rejected(f"Introduction has fewer than {MIN_PARAGRAPHS} paragraphs")
+        raise Rejected(f"{name} has fewer than {MIN_PARAGRAPHS} paragraphs")
     words = sum(len(paragraph.split()) for paragraph in paragraphs)
-    if not MIN_WORDS <= words <= MAX_WORDS:
-        raise Rejected(f"Introduction is outside {MIN_WORDS} to {MAX_WORDS} words")
+    if not recipe.min_words <= words <= recipe.max_words:
+        raise Rejected(f"{name} is outside {recipe.min_words} to {recipe.max_words} words")
+    if not looks_like(" ".join(paragraphs), recipe):
+        raise Rejected(f"{name} is not in the language searched for")
     return paragraphs
 
 
-def _paragraphs(section: ET.Element) -> list[str]:
+def looks_like(text: str, recipe: Recipe) -> bool:
+    """Whether enough of the words are common words of the recipe's language."""
+    if not recipe.common_words:
+        return True
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    common = sum(1 for word in words if word in recipe.common_words)
+    return bool(words) and common >= MIN_COMMON_SHARE * len(words)
+
+
+def abstract_of(root: ET.Element, recipe: Recipe) -> str:
+    """The article's own abstract on one line, with the headings of a structured one."""
+    abstract = root.find("./front/article-meta/abstract")
+    if abstract is None:
+        raise Rejected("no abstract in the article")
+    parts: list[str] = []
+    for child in abstract:
+        if child.tag == "p":
+            parts.append(paragraph_text(child))
+        elif child.tag == "sec":
+            title = child.find("title")
+            if title is not None:
+                parts.append(" ".join("".join(title.itertext()).split()).rstrip(" :.") + ":")
+            parts.extend(paragraph_text(paragraph) for paragraph in child.iter("p"))
+    text = " ".join(part for part in parts if part)
+    if not _abstract_fits(text):
+        raise Rejected(f"abstract is outside {MIN_ABSTRACT_WORDS} to {MAX_ABSTRACT_WORDS} words")
+    if not looks_like(text, recipe):
+        raise Rejected("abstract is not in the language searched for")
+    return text
+
+
+def _paragraphs(section: ET.Element, name: str = "Introduction") -> list[str]:
     """The section's paragraphs in reading order; subsections are read through."""
     paragraphs = []
     for child in section:
         if child.tag in ("title", "label") or child.tag in FLOATS:
             continue
         if child.tag == "sec":
-            paragraphs += _paragraphs(child)
+            paragraphs += _paragraphs(child, name)
         elif child.tag == "p" and not any(
             inner.tag in BLOCKED or inner.tag.startswith("{") for inner in _prose(child)
         ):
@@ -257,7 +366,7 @@ def _paragraphs(section: ET.Element) -> list[str]:
             if text:
                 paragraphs.append(text)
         else:
-            raise Rejected("Introduction holds more than plain paragraphs")
+            raise Rejected(f"{name} holds more than plain paragraphs")
     return paragraphs
 
 
@@ -331,8 +440,8 @@ def target_words(words: int) -> int:
     return max(50, int(words / 50 + 0.5) * 50)
 
 
-def build_prompt(candidate: Candidate, words: int) -> str:
-    return PROMPT.format(
+def build_prompt(candidate: Candidate, words: int, recipe: Recipe = ENGLISH) -> str:
+    return recipe.prompt.format(
         words=target_words(words), title=candidate.title, abstract=candidate.abstract
     )
 
@@ -390,10 +499,14 @@ class Fetcher:
         raise FetchFailed(f"could not fetch {url}: {problem}")
 
 
-def search_page(fetcher: Fetcher, year: str, page: int, cursor: str) -> tuple[list[Any], str]:
+def search_page(
+    fetcher: Fetcher, year: str, page: int, cursor: str, recipe: Recipe = ENGLISH
+) -> tuple[list[Any], str]:
+    # The English query is left as it was, so that its cached pages stay valid.
+    language = "" if recipe is ENGLISH else f" AND LANG:{recipe.searched}"
     query = urllib.parse.urlencode(
         {
-            "query": QUERY.format(year=year),
+            "query": QUERY.format(year=year) + language,
             "format": "json",
             "resultType": "core",
             "pageSize": str(PAGE_SIZE),
@@ -410,14 +523,14 @@ def search_page(fetcher: Fetcher, year: str, page: int, cursor: str) -> tuple[li
     return list(data.get("resultList", {}).get("result", [])), str(data.get("nextCursorMark", ""))
 
 
-def find_candidates(fetcher: Fetcher, pages: int) -> list[Candidate]:
+def find_candidates(fetcher: Fetcher, pages: int, recipe: Recipe = ENGLISH) -> list[Candidate]:
     found: dict[str, Candidate] = {}
-    for year in YEARS:
+    for year in recipe.years:
         cursor = "*"
         for page in range(pages):
-            results, cursor = search_page(fetcher, year, page, cursor)
+            results, cursor = search_page(fetcher, year, page, cursor, recipe)
             for result in results:
-                candidate = candidate_from(result) if isinstance(result, dict) else None
+                candidate = candidate_from(result, recipe) if isinstance(result, dict) else None
                 if candidate is not None:
                     found.setdefault(candidate.pmcid, candidate)
             if not results or not cursor:
@@ -429,13 +542,18 @@ def find_candidates(fetcher: Fetcher, pages: int) -> list[Candidate]:
 # Commands
 
 
-def _text_path(root: Path, half: str, pmcid: str, label: str) -> Path:
-    return root / "eval" / half / "texts" / f"{pmcid.lower()}-{label}.txt"
+def _half(root: Path, half: str, recipe: Recipe) -> Path:
+    """Where one half of one language's corpus is kept."""
+    return root / "eval" / half / recipe.folder
 
 
-def _clear(root: Path, staging: Path) -> None:
+def _text_path(root: Path, half: str, pmcid: str, label: str, recipe: Recipe = ENGLISH) -> Path:
+    return _half(root, half, recipe) / "texts" / f"{pmcid.lower()}-{label}.txt"
+
+
+def _clear(root: Path, staging: Path, recipe: Recipe = ENGLISH) -> None:
     for half in HALVES:
-        for path in (root / "eval" / half / "texts").glob("pmc*-*.txt"):
+        for path in (_half(root, half, recipe) / "texts").glob("pmc*-*.txt"):
             path.unlink()
     for path in [*staging.glob("jobs/*.jsonl"), *staging.glob("out/*/*.txt")]:
         path.unlink()
@@ -473,15 +591,16 @@ def full_texts(fetcher: Fetcher, batch: list[Candidate], workers: int) -> dict[s
 def select(args: argparse.Namespace) -> int:
     root: Path = args.root
     staging: Path = args.staging
+    recipe = RECIPES[args.language]
     record = staging / "pairs.jsonl"
     if record.exists() and not args.replace:
         print(f"error: {record} exists; pass --replace to start again", file=sys.stderr)
         return 2
-    _clear(root, staging)
+    _clear(root, staging, recipe)
 
     fetcher = Fetcher(staging / "cache", offline=args.offline)
-    candidates = find_candidates(fetcher, args.pages)
-    year_cap = math.ceil(args.pairs / len(YEARS)) + 1
+    candidates = find_candidates(fetcher, args.pages, recipe)
+    year_cap = math.ceil(args.pairs / len(recipe.years)) + 1
     chosen: list[tuple[Candidate, str, list[str]]] = []
     per_journal: Counter[str] = Counter()
     per_year: Counter[str] = Counter()
@@ -489,15 +608,19 @@ def select(args: argparse.Namespace) -> int:
     fetched = 0
 
     def full(candidate: Candidate) -> bool:
-        return (
-            per_journal[candidate.journal] >= MAX_PER_JOURNAL
-            or per_year[candidate.year] >= year_cap
+        return per_year[candidate.year] >= year_cap or (
+            recipe.max_per_journal is not None
+            and per_journal[candidate.journal] >= recipe.max_per_journal
         )
 
     # Articles are downloaded a few at a time but judged strictly in order, so
     # the selection does not depend on how many are fetched together.
     queue = iter(candidates)
-    while len(chosen) < args.pairs and fetched < args.max_fetches:
+
+    def within_size() -> bool:
+        return not args.max_megabytes or fetcher.downloaded < args.max_megabytes * 1_000_000
+
+    while len(chosen) < args.pairs and fetched < args.max_fetches and within_size():
         batch = _take(queue, min(args.workers, args.max_fetches - fetched), skip=full)
         if not batch:
             break
@@ -507,7 +630,10 @@ def select(args: argparse.Namespace) -> int:
             if len(chosen) == args.pairs or full(candidate):
                 continue
             try:
-                licence, paragraphs = read_article(texts[candidate.pmcid])
+                article = parse_article(texts[candidate.pmcid])
+                licence, paragraphs = licence_of(article), section_of(article, recipe)
+                if recipe.abstract_in_article:
+                    candidate = replace(candidate, abstract=abstract_of(article, recipe))
             except Rejected as reason:
                 rejected[str(reason)] += 1
                 continue
@@ -522,16 +648,17 @@ def select(args: argparse.Namespace) -> int:
         half, model = assignment[candidate.pmcid]
         text = "\n\n".join(paragraphs)
         words = len(text.split())
-        path = _text_path(root, half, candidate.pmcid, "human")
+        path = _text_path(root, half, candidate.pmcid, "human", recipe)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text + "\n", encoding="utf-8")
-        pairs.append(Pair(candidate.pmcid, half, model, human_source(candidate, licence), words))
+        source = human_source(candidate, licence, recipe)
+        pairs.append(Pair(candidate.pmcid, half, model, source, words))
         answer = staging / "out" / half / f"{candidate.pmcid.lower()}-ai.txt"
         answer.parent.mkdir(parents=True, exist_ok=True)
         jobs.setdefault((half, model), []).append(
             {
                 "id": candidate.pmcid,
-                "prompt": build_prompt(candidate, words),
+                "prompt": build_prompt(candidate, words, recipe),
                 "output": str(answer.resolve()),
             }
         )
@@ -582,6 +709,10 @@ def _recorded(answer: Path) -> str:
 def finish(args: argparse.Namespace) -> int:
     root: Path = args.root
     staging: Path = args.staging
+    recipe = RECIPES[args.language]
+    # A row says which language its text is in, except in the English corpus,
+    # whose manifests are older than the field.
+    language = {} if recipe is ENGLISH else {"language": recipe.language}
     names = _generators(args.generator)
     record = staging / "pairs.jsonl"
     if not record.exists():
@@ -607,7 +738,7 @@ def finish(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    manifests = {half: root / "eval" / half / "manifest.jsonl" for half in HALVES}
+    manifests = {half: _half(root, half, recipe) / "manifest.jsonl" for half in HALVES}
     if not args.replace:
         for manifest in manifests.values():
             if manifest.exists() and manifest.read_text(encoding="utf-8").strip():
@@ -618,16 +749,17 @@ def finish(args: argparse.Namespace) -> int:
         rows: list[dict[str, Any]] = []
         dropped = 0
         for pair in sorted((pair for pair in pairs if pair.half == half), key=lambda p: p.pmcid):
-            human = _text_path(root, half, pair.pmcid, "human")
+            human = _text_path(root, half, pair.pmcid, "human", recipe)
             answer = answer_of(pair)
             text = answer.read_text(encoding="utf-8").strip() if answer.exists() else ""
             if len(text.split()) < MIN_ANSWER_WORDS or not human.exists():
                 # Both texts go, the AI text of an earlier build included.
                 human.unlink(missing_ok=True)
-                _text_path(root, half, pair.pmcid, "ai").unlink(missing_ok=True)
+                _text_path(root, half, pair.pmcid, "ai", recipe).unlink(missing_ok=True)
                 dropped += 1
                 continue
-            _text_path(root, half, pair.pmcid, "ai").write_text(text + "\n", encoding="utf-8")
+            ai_text = _text_path(root, half, pair.pmcid, "ai", recipe)
+            ai_text.write_text(text + "\n", encoding="utf-8")
             generator = writer(pair)
             rows.append(
                 {
@@ -635,6 +767,7 @@ def finish(args: argparse.Namespace) -> int:
                     "label": "human",
                     "source": pair.source,
                     "pair": pair.pmcid,
+                    **language,
                 }
             )
             rows.append(
@@ -647,6 +780,7 @@ def finish(args: argparse.Namespace) -> int:
                     ),
                     "pair": pair.pmcid,
                     "generator": generator,
+                    **language,
                 }
             )
         _write_lines(manifests[half], rows)
@@ -662,12 +796,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=Path(__file__).resolve().parents[2],
         help="repository root (default: this script's repository)",
     )
+    parser.add_argument(
+        "--language",
+        choices=sorted(RECIPES),
+        default=ENGLISH.language,
+        help="which language's corpus to build (default: en); each has its own folders",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     chooser = commands.add_parser("select", help="download and split the human texts")
     chooser.add_argument("--staging", type=Path, required=True, help="working folder")
     chooser.add_argument("--pairs", type=int, default=80, help="articles to keep (default 80)")
     chooser.add_argument("--max-fetches", type=int, default=200, help="full texts to try at most")
+    chooser.add_argument(
+        "--max-megabytes", type=float, default=0, help="stop downloading past this size (0: never)"
+    )
     chooser.add_argument("--pages", type=int, default=1, help="search pages of 100 per year")
     chooser.add_argument("--workers", type=int, default=6, help="downloads at a time")
     chooser.add_argument(

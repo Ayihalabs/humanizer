@@ -12,6 +12,7 @@ from html import escape
 from itertools import groupby, pairwise
 from typing import Any
 
+from aitells.languages import describe
 from aitells.measures import get_measure
 from aitells.model import Group, Scope, Strength
 from aitells.paper.report import MARKDOWN_SKIPPED, PaperReport, reader_line, section_label
@@ -65,6 +66,8 @@ def _header(data: dict[str, Any]) -> str:
     reader = (
         f'<p class="meta">{escape(reader_line(data["reader"]))}</p>\n' if data["reader"] else ""
     )
+    warn = ' class="meta warn"' if data["language"]["matches"] is False else ' class="meta"'
+    reader = f"<p{warn}>{escape(describe(data['language']))}</p>\n" + reader
     return (
         '<header class="top">\n'
         '<p class="kicker">aitells report</p>\n'
@@ -400,6 +403,7 @@ a{color:inherit}
 .kicker{margin:0;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 h1{margin:4px 0 4px;font-size:26px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
 .meta{margin:0;color:var(--muted)}
+.meta.warn{color:var(--text);font-weight:600}
 .disclaimer{margin:14px 0 0;padding:10px 14px;max-width:74ch;border:1px solid var(--line);
 border-radius:8px;background:var(--panel)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:40px;align-items:start;
