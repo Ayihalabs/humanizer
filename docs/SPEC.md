@@ -198,7 +198,7 @@ Strength says how much one finding is worth as evidence on its own: `weak`
 | --- | --- | --- | --- | --- | --- |
 | LEX001 | stock-vocabulary | lexical | span | weak | implemented |
 | LEX002 | stock-phrases | lexical | span | moderate | implemented |
-| STR001 | negative-parallelism | structural | span | moderate | implemented |
+| STR001 | negative-parallelism | structural | span | weak | implemented |
 | STR002 | uniform-sentence-length | structural | document | weak | implemented |
 | FMT001 | chatbot-boilerplate | formatting | span | strong | implemented |
 | FMT002 | markdown-residue | formatting | span | moderate | implemented |
@@ -379,6 +379,13 @@ A claim framed by first denying something else. Three forms:
   both sentences.
 
 Matching is case-insensitive and `'` also matches `’`.
+
+The strength is `weak`. It was `moderate` until the corpus (section 7) said
+otherwise: on the development half the signal finds something in 3 of the 34
+AI texts and 2 of the 34 human ones, so it does not tell them apart there,
+and on the held-out half CI reported it in 7 of the 32 human texts. Most of
+what it finds in these texts is form A, `not only X but also Y`, which
+people use to add a second thing.
 
 | Text | Findings |
 | --- | --- |

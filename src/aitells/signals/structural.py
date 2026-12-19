@@ -145,14 +145,18 @@ register(
         name="negative-parallelism",
         group=Group.STRUCTURAL,
         scope=Scope.SPAN,
-        strength=Strength.MODERATE,
+        strength=Strength.WEAK,
         description=(
             "A claim framed by first denying something nobody asserted: 'not just "
             "X, but Y', 'it's not X, it's Y', 'It's not X. It's Y.'"
         ),
         caveat=(
             "A legitimate construction when the denied reading is one the reader "
-            "really holds. It is the frequency that is telling."
+            "really holds, and 'not only X but also Y' is an ordinary way to add a "
+            "second thing. In research-article Introductions it was found in 3 of "
+            "34 AI-written texts and 2 of 34 human-written ones, and in 7 of 32 "
+            "human-written ones of the half that is held out. It is the frequency "
+            "that is telling."
         ),
         detect=_detect_negative_parallelism,
         flagged_examples=(

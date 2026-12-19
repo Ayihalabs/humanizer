@@ -18,7 +18,7 @@
 | STA001 | low-perplexity | statistical | span | weak |
 | STA004 | high-lexical-variety | statistical | document | weak |
 | STA005 | predictable-wording | statistical | document | weak |
-| STR001 | negative-parallelism | structural | span | moderate |
+| STR001 | negative-parallelism | structural | span | weak |
 | STR002 | uniform-sentence-length | structural | document | weak |
 | STR003 | rule-of-three | structural | span | weak |
 | STR005 | uniform-paragraph-length | structural | document | weak |
@@ -193,11 +193,11 @@ Across the whole text, an unusually large share of the words are among a languag
 
 ## STR001 negative-parallelism
 
-structural · span · moderate
+structural · span · weak
 
 A claim framed by first denying something nobody asserted: 'not just X, but Y', 'it's not X, it's Y', 'It's not X. It's Y.'
 
-**False positives.** A legitimate construction when the denied reading is one the reader really holds. It is the frequency that is telling.
+**False positives.** A legitimate construction when the denied reading is one the reader really holds, and 'not only X but also Y' is an ordinary way to add a second thing. In research-article Introductions it was found in 3 of 34 AI-written texts and 2 of 34 human-written ones, and in 7 of 32 human-written ones of the half that is held out. It is the frequency that is telling.
 
 Flagged:
 

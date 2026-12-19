@@ -9,7 +9,7 @@
   "STA001": {"max_human_hit_rate": 0.25, "min_ai_hit_rate": 0.25},
   "STA004": {"max_human_hit_rate": 0.15, "min_ai_hit_rate": 0.15},
   "STA005": {"max_human_hit_rate": 0.15, "min_ai_hit_rate": 0.3},
-  "STR001": {"max_human_hit_rate": 0.2},
+  "STR001": {"max_human_hit_rate": 0.3},
   "STR002": {"max_human_hit_rate": 0.2},
   "STR003": {"max_human_hit_rate": 0.25, "min_ai_hit_rate": 0.15},
   "STR005": {"max_human_hit_rate": 0.2, "min_ai_hit_rate": 0.25},

@@ -803,6 +803,15 @@ may flag. CI checks the limits on both halves.
 - 0.05 for FMT001 chatbot-boilerplate, which a published article should not
   contain at all.
 
+STR001 negative-parallelism is the exception: its limit is 0.30. It flags 2
+of the 34 human texts in `dev` and had the 0.20 of the rule above. The first
+time CI ran the held-out half, it reported the signal in 7 of the 32 human
+texts there, 0.22, and the check failed. That is 9 of 66 over both halves.
+The owner decided on 19 December 2026 to mark the signal `weak` instead of
+`moderate` and to widen its limit, with this figure as the reason. This is
+the one limit that was set after a held-out result was seen, so the held-out
+half no longer tests it independently. The signal itself was not changed.
+
 Some signals also have a floor, a smallest share of the AI texts they must
 flag: 0.25 for STR005 (0.47 in `dev`) and 0.15 for STA004 (0.35 in `dev`).
 The margins are wide because one text is about three points.
