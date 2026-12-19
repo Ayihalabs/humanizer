@@ -9,8 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from aitells.judge import LANGUAGES as JUDGE_LANGUAGES
 from aitells.judge import Judge
 from aitells.judge import read as read_with
+from aitells.languages import DEFAULT, NAMES, Language, choose, describe
 from aitells.measures import MEASURES, get_measure
 from aitells.model import Finding, Scope, Signal
 from aitells.predict import Predictor, score
@@ -23,6 +25,7 @@ DISCLAIMER = (
     "They are not proof of who or what wrote the text."
 )
 _EXCERPT_WIDTH = 80
+_ENGLISH_AS_ASKED = Language(DEFAULT, False, None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +35,7 @@ class Report:
     signals_run: tuple[str, ...] = ()  # IDs of the signals that were run, ascending
     model: str | None = None  # the language model that scored the words, if one did
     judge: str | None = None  # the judge that read the text, if one did
+    language: Language = _ENGLISH_AS_ASKED  # the language it was read in
 
     def to_dict(self) -> dict[str, Any]:
         doc = self.document
@@ -46,6 +50,7 @@ class Report:
                 "words": words,
                 "sentences": len(doc.sentences),
             },
+            "language": self.language.to_dict(),
             "model": self.model,
             "judge": self._judge(),
             "measurements": self._measurements(),
@@ -82,7 +87,7 @@ class Report:
                     "name": measure.name,
                     "value": None if value is None else round(value, measure.digits),
                     "signal_id": user.id if user else None,
-                    "threshold": user.threshold if user else None,
+                    "threshold": user.threshold_for(self.language.code) if user else None,
                     "flag_when": user.flag_when if user else None,
                     "flagged": bool(user and user.id in flagged),
                 }
@@ -117,8 +122,13 @@ def analyze(
     cache: Path | None = None,
     judge: Judge | None = None,
     judge_cache: Path | None = None,
+    language: str | None = None,
 ) -> Report:
     """Run the selected signals over ``text``.
+
+    The text is read in ``language`` (``"en"`` or ``"fr"``), or in the language
+    detected from it when none is given. Only the signals set for that language
+    are run.
 
     With a ``predictor``, a language model scores every word first, and the
     signals that need those scores are run too; ``cache`` is a folder that keeps
@@ -126,14 +136,22 @@ def analyze(
     model, which points out passages, and the signals that report them are run
     too; ``judge_cache`` keeps its answers.
 
-    Raises ``ValueError`` for an unknown signal ID in ``only`` or ``disable``,
-    for a signal in ``only`` that needs a model or a judge when the right one
-    is not given, and when the model or the judge cannot be asked.
+    Raises ``ValueError`` for an unknown language, for an unknown signal ID in
+    ``only`` or ``disable``, for a signal in ``only`` that is not set for the
+    text's language or that needs a model or a judge when the right one is not
+    given, for a judge with a text in a language its questions were not tried
+    on, and when the model or the judge cannot be asked.
     """
+    chosen = choose(text, language)
     model = predictor.name if predictor is not None else None
     judged_by = judge.name if judge is not None else None
-    signals = _select(only, disable, model, judged_by)
-    document = Document(text)
+    if judge is not None and chosen.code not in JUDGE_LANGUAGES:
+        raise ValueError(
+            f"the judge's questions were tried on English text only; this text is read as "
+            f"{chosen.name}, so it is not sent"
+        )
+    signals = _select(only, disable, model, judged_by, chosen.code)
+    document = Document(text, chosen.code)
     if predictor is not None:
         document.word_scores = score(document, predictor, cache)
     if judge is not None:
@@ -150,6 +168,7 @@ def analyze(
         tuple(signal.id for signal in signals),
         model,
         judged_by,
+        chosen,
     )
 
 
@@ -165,6 +184,7 @@ def render_text(report: Report, source: str) -> str:
     lines = [
         f"{source}: {total} {noun} in {words} words "
         f"({data['summary']['per_1000_words']:.2f} per 1000 words)",
+        describe(data["language"]),
         "",
     ]
     for item in data["findings"]:
@@ -238,14 +258,19 @@ def describe_threshold(item: dict[str, Any]) -> str:
     return f"{direction} {item['threshold']:.{digits}f}"
 
 
-def runs_with(signal: Signal, model: str | None, judge: str | None = None) -> bool:
+def runs_with(
+    signal: Signal, model: str | None, judge: str | None = None, language: str = DEFAULT
+) -> bool:
     """Whether a signal can run.
 
-    One that reads model scores needs a model it was set for; one that reports
-    a judge's passages needs a judge it was tried with.
+    It needs a text read in a language it is set for; one that reads model
+    scores needs a model it was set for; one that reports a judge's passages
+    needs a judge it was tried with.
     """
-    return (not signal.models or model in signal.models) and (
-        not signal.judges or judge in signal.judges
+    return (
+        language in signal.languages
+        and (not signal.models or model in signal.models)
+        and (not signal.judges or judge in signal.judges)
     )
 
 
@@ -254,13 +279,16 @@ def _select(
     disable: Collection[str],
     model: str | None = None,
     judge: str | None = None,
+    language: str = DEFAULT,
 ) -> list[Signal]:
     for signal_id in (*(only or ()), *disable):
         get_signal(signal_id)  # raises ValueError if unknown
     for signal_id in only or ():
         signal = get_signal(signal_id)
-        if signal_id in disable or runs_with(signal, model, judge):
+        if signal_id in disable or runs_with(signal, model, judge, language):
             continue
+        if language not in signal.languages:
+            raise ValueError(f"{signal_id} is not set for {NAMES[language]} text")
         if signal.models:
             needed, given = f"the language model {' or '.join(signal.models)}", model
         else:
@@ -271,7 +299,7 @@ def _select(
         for signal in all_signals()
         if (only is None or signal.id in only)
         and signal.id not in disable
-        and runs_with(signal, model, judge)
+        and runs_with(signal, model, judge, language)
     ]
 
 

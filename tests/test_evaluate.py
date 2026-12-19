@@ -192,3 +192,73 @@ def test_text_output_lists_the_measurements(
     assert "measurement (mean)" in out
     assert "mean_sentence_length" in out and "4.75" in out and "5.33" in out
     assert "n/a" in out
+
+
+# --- languages (SPEC sections 7 and 15) ------------------------------------
+
+FRENCH_TEXT = "Le chat est sur la table et il est noir. " * 8  # 72 words
+
+
+def _manifest(tmp_path: Path, rows: list[dict[str, str]], texts: dict[str, str]) -> Path:
+    for name, text in texts.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    path = tmp_path / "manifest.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_a_row_can_name_its_language(tmp_path: Path) -> None:
+    rows = [
+        {"path": "a.txt", "label": "ai", "language": "fr"},
+        {"path": "b.txt", "label": "human"},
+    ]
+    path = _manifest(tmp_path, rows, {"a.txt": "x", "b.txt": "y"})
+    assert [entry.language for entry in load_manifest(path)] == ["fr", None]
+
+
+def test_an_unknown_language_in_a_row_is_an_invalid_manifest(tmp_path: Path) -> None:
+    path = _manifest(tmp_path, [{"path": "a.txt", "label": "ai", "language": "de"}], {"a.txt": "x"})
+    with pytest.raises(ManifestError, match="'language' must be one of"):
+        load_manifest(path)
+
+
+def test_a_signal_counts_only_the_texts_it_was_run_on(tmp_path: Path) -> None:
+    rows = [
+        {"path": "fr.txt", "label": "ai", "language": "fr"},
+        {"path": "en.txt", "label": "ai", "language": "en"},
+        {"path": "auto.txt", "label": "human"},
+    ]
+    texts = {"fr.txt": FRENCH_TEXT, "en.txt": "We delve into it.", "auto.txt": FRENCH_TEXT}
+    result = evaluate(load_manifest(_manifest(tmp_path, rows, texts)))
+    # LEX001 is set for both languages, STR002 for English only.
+    assert result.documents == {"ai": 2, "human": 1}
+    assert result.signals["LEX001"]["ai"].documents == 2
+    assert result.signals["LEX001"]["human"].documents == 1
+    assert result.signals["STR002"]["ai"].documents == 1
+    assert result.signals["STR002"]["human"].documents == 0  # detected as French
+    assert result.signals["STR002"]["human"].hit_rate is None
+
+
+def test_a_signal_run_on_no_text_is_left_out(tmp_path: Path) -> None:
+    rows = [{"path": "fr.txt", "label": "ai", "language": "fr"}]
+    result = evaluate(load_manifest(_manifest(tmp_path, rows, {"fr.txt": FRENCH_TEXT})))
+    assert "LEX001" in result.signals
+    assert "STR002" not in result.signals
+    assert check_thresholds(result, {"STR002": {"min_ai_hit_rate": 1.0}}) == []
+
+
+def test_the_language_given_applies_to_rows_that_name_none(tmp_path: Path) -> None:
+    rows = [{"path": "a.txt", "label": "ai"}]
+    entries = load_manifest(_manifest(tmp_path, rows, {"a.txt": FRENCH_TEXT}))
+    assert "STR002" not in evaluate(entries).signals  # detected: French
+    assert "STR002" in evaluate(entries, language="en").signals  # read as English
+
+
+def test_eval_takes_a_language_on_the_command_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _manifest(tmp_path, [{"path": "a.txt", "label": "ai"}], {"a.txt": FRENCH_TEXT})
+    assert main(["eval", str(path), "--format", "json"]) == 0
+    assert "STR002" not in json.loads(capsys.readouterr().out)["signals"]
+    assert main(["eval", str(path), "--format", "json", "--language", "en"]) == 0
+    assert "STR002" in json.loads(capsys.readouterr().out)["signals"]

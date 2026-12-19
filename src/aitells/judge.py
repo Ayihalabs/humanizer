@@ -75,6 +75,10 @@ QUESTIONS: dict[str, dict[str, str]] = {
     },
 }
 
+# The languages the questions were tried on. A judge is not asked about a text
+# read in another one (SPEC section 15).
+LANGUAGES = ("en",)
+
 # The judges the questions were tried with. A signal that reports their passages
 # runs with no other judge.
 TRIED_WITH: tuple[str, ...] = ("claude:claude-opus-5-5",)

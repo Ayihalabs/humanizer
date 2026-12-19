@@ -45,6 +45,7 @@ def test_shape() -> None:
         "schema_version",
         "source",
         "stats",
+        "language",
         "model",
         "judge",
         "reader",

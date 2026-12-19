@@ -8,18 +8,17 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
-from aitells.paper.headings import REFERENCE_HEADINGS, bare_title
+from aitells.paper.headings import FLOAT_NUMBER, FLOAT_WORDS, REFERENCE_HEADINGS, bare_title
 from aitells.paper.model import Block, BlockKind, Help, Paper, RawBlock, Section
 from aitells.text import WORD_RE
 
 PARAGRAPH_SEPARATOR = "\n\n"
 
+# `Fig` needs its period here: `Fig 2:` is too rare to tell from prose.
 _CAPTION_RE = re.compile(
-    r"(?:figure|fig\.|table|scheme|listing|algorithm)\s+\d+[.:]", re.IGNORECASE
+    rf"(?!fig\s){FLOAT_WORDS}\s+{FLOAT_NUMBER}[ \u00a0\u202f]?[.:]", re.IGNORECASE
 )
-_FLOAT_LABEL_RE = re.compile(
-    r"(?:figure|fig\.?|table|scheme|listing|algorithm)\s+\d", re.IGNORECASE
-)
+_FLOAT_LABEL_RE = re.compile(rf"{FLOAT_WORDS}\s+{FLOAT_NUMBER}", re.IGNORECASE)
 # Reasons a reader gives to blocks set in another size than the body's.
 SET_APART = frozenset({"small-print", "display"})
 

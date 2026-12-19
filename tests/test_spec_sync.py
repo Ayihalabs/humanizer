@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from aitells import analyze
-from aitells.measures import HEDGES, MEASURES
+from aitells.languages import COMMON_WORDS
+from aitells.measures import HEDGES, HEDGES_FR, MEASURES
 from aitells.model import Scope, Signal
 from aitells.registry import all_signals
 from aitells.signals import content, formatting, lexical
@@ -26,6 +27,12 @@ CODE_LISTS = {
     "LEX002": lexical.STOCK_PHRASES,
     "FMT001": formatting.CHATBOT_BOILERPLATE,
     "HEDGES": HEDGES,
+    "LEX001_FR": lexical.STOCK_VOCABULARY_FR,
+    "LEX002_FR": lexical.STOCK_PHRASES_FR,
+    "FMT001_FR": formatting.CHATBOT_BOILERPLATE_FR,
+    "HEDGES_FR": HEDGES_FR,
+    "COMMON_EN": tuple(COMMON_WORDS["en"]),
+    "COMMON_FR": tuple(COMMON_WORDS["fr"]),
 }
 
 
@@ -117,3 +124,35 @@ def test_document_signals_with_a_threshold_use_a_measurement() -> None:
             assert signal.measure_id, f"{signal.id} has no measurement"
         else:
             assert not signal.measure_id
+
+
+def test_the_french_lists_of_cnt001_match_the_code() -> None:
+    """SPEC section 5.10 gives the French lists in a table of their own."""
+    section = SPEC[SPEC.index("### 5.10 CNT001") : SPEC.index("### 5.11 ")]
+    table = section[section.index("| French list | Entries |") : section.index("French rules:")]
+    rows = re.findall(r"^\| ([^|]+) \| ([^|]+) \|$", table, flags=re.MULTILINE)[2:]
+    spec_lists = {name: tuple(entries.split(", ")) for name, entries in rows}
+    assert spec_lists == content.CNT001_LISTS_FR
+    for name, entries in spec_lists.items():
+        assert len(entries) == len(set(entries)), f"{name}: duplicate entry in SPEC.md"
+    # Every list is used by a form, and the forms carry the letters of the spec's table.
+    assert list(content.FORMS_FR) == list("bcdefgh")
+    assert re.findall(r"^\| ([a-h])\. ", section, flags=re.MULTILINE) == list("abcdefgh")
+
+
+def test_the_language_table_matches_the_registry() -> None:
+    """SPEC section 15.2 says which signals run in which language."""
+    section = SPEC[SPEC.index("### 15.2 ") :]
+    rows = dict(re.findall(r"^\| ([A-Z]{3}\d{3}) \| ([a-z, ]+) \|$", section, flags=re.MULTILINE))
+    assert rows == {signal.id: ", ".join(signal.languages) for signal in all_signals()}
+
+
+def test_french_thresholds_in_the_spec_match_the_code() -> None:
+    by_id = {signal.id: signal for signal in all_signals()}
+    assert by_id["STA004"].other_thresholds == (("fr", 0.75),)
+    assert "at or above 0.78, or at or above 0.75 in a text\nread in French" in SPEC
+    assert by_id["STR005"].other_thresholds == ()
+    assert by_id["STR005"].threshold_for("fr") == by_id["STR005"].threshold == 0.30
+    for signal in all_signals():
+        for language, _ in signal.other_thresholds:
+            assert language in signal.languages

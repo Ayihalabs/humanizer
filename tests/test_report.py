@@ -36,6 +36,7 @@ def test_report_shape() -> None:
     assert list(data) == [
         "schema_version",
         "stats",
+        "language",
         "model",
         "judge",
         "measurements",

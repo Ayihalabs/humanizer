@@ -9,7 +9,7 @@ import re
 from aitells.matching import drop_overlaps, phrase_regex
 from aitells.measures import EM_DASH, em_dashes_per_1000_words
 from aitells.model import Finding, Group, Scope, Signal, Strength
-from aitells.registry import register
+from aitells.registry import register, threshold_of
 from aitells.text import Document, Span
 
 CHATBOT_BOILERPLATE: tuple[str, ...] = (
@@ -30,7 +30,31 @@ CHATBOT_BOILERPLATE: tuple[str, ...] = (
     "sure! here",
 )
 
-_BOILERPLATE_RE = phrase_regex(CHATBOT_BOILERPLATE)
+CHATBOT_BOILERPLATE_FR: tuple[str, ...] = (
+    "bien sûr ! voici",
+    "bien sûr! voici",
+    "certainement ! voici",
+    "certainement! voici",
+    "en tant qu'assistant",
+    "en tant qu'ia",
+    "en tant qu'intelligence artificielle",
+    "en tant que modèle de langage",
+    "j'espère que cela répond",
+    "j'espère que cela vous aide",
+    "j'espère que cela vous aidera",
+    "je ne peux pas répondre à cette demande",
+    "je ne peux pas vous aider",
+    "n'hésitez pas à me",
+    "n'hésitez pas si vous",
+    "régénérer la réponse",
+    "voici une version améliorée",
+    "voici une version révisée",
+)
+
+_BOILERPLATE_RE = {
+    "en": phrase_regex(CHATBOT_BOILERPLATE),
+    "fr": phrase_regex(CHATBOT_BOILERPLATE_FR),
+}
 _BOLD_RE = re.compile(r"\*\*(?=\S)[^*\n]{1,80}?(?<=\S)\*\*")
 # A single asterisk on each side; `[^\W_]` is a letter or digit.
 _EMPHASIS_RE = re.compile(r"(?<![\w*])\*(?=[^\W_])[^*\n]{1,80}?(?<=\S)\*(?![\w*])")
@@ -50,7 +74,7 @@ def _detect_boilerplate(doc: Document) -> list[Finding]:
             m.end(),
             "Chatbot reply text left in the document.",
         )
-        for m in _BOILERPLATE_RE.finditer(doc.text)
+        for m in _BOILERPLATE_RE[doc.language].finditer(doc.text)
     ]
 
 
@@ -90,7 +114,8 @@ def _detect_markdown(doc: Document) -> list[Finding]:
 def _detect_em_dash_density(doc: Document) -> list[Finding]:
     rate = em_dashes_per_1000_words(doc)
     dashes = doc.text.count(EM_DASH)
-    if rate is None or dashes < MIN_EM_DASHES or rate < MIN_EM_DASHES_PER_1000_WORDS:
+    limit = threshold_of("FMT003", doc.language)
+    if rate is None or dashes < MIN_EM_DASHES or rate < limit:
         return []
     return [
         Finding(
@@ -98,7 +123,7 @@ def _detect_em_dash_density(doc: Document) -> list[Finding]:
             0,
             len(doc.text),
             f"Heavy em dash use: {dashes} in {len(doc.words)} words, {rate:.1f} per 1000 words "
-            f"(flagged from {MIN_EM_DASHES_PER_1000_WORDS:.1f}).",
+            f"(flagged from {limit:.1f}).",
         )
     ]
 
@@ -122,6 +147,7 @@ register(
         detect=_detect_boilerplate,
         flagged_examples=("Certainly! Here is the essay.", "I hope this helps!"),
         clean_examples=("Certainly, here is the essay.", "I hope this finds you well."),
+        languages=("en", "fr"),
     )
 )
 
@@ -156,6 +182,7 @@ register(
             "Alleles DRB1*15:01 and DRB1*04:01 differ.",
             "Compute 2 * 3 * 4.",
         ),
+        languages=("en", "fr"),
     )
 )
 

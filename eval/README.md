@@ -8,6 +8,7 @@ Format and metrics are defined in [SPEC section 7](../docs/SPEC.md#7-evaluation)
 ```text
 eval/
   thresholds.json        limits that fail CI when violated
+  thresholds.fr.json     the same for the French corpus
   tools/build_corpus.py  chooses the human texts, writes the manifests
   tools/answer_jobs.py   has a model write the AI texts
   tools/genre_baseline.py  measures human text of other genres
@@ -16,9 +17,11 @@ eval/
   dev/
     manifest.jsonl       one JSON object per text
     texts/               implementers may read these
+    fr/                  the French corpus: its own manifest.jsonl and texts/
   heldout/
     manifest.jsonl
     texts/               implementers may not read these
+    fr/                  the French corpus; implementers may not read it either
 ```
 
 ## The starter corpus
@@ -868,6 +871,238 @@ files, because those show what is in the held-out half.
 
 A rebuild is not guaranteed to pick the same articles: the search results
 change as the archive grows. The manifests record what this corpus contains.
+
+## The French corpus
+
+French has a corpus of its own, built by the same scripts with
+`--language fr`. It is kept apart from the English one, under `dev/fr/` and
+`heldout/fr/`, and every row of its manifests carries `"language": "fr"`.
+
+It holds 60 pairs, 30 in each half:
+
+- `human`: the Discussion section of a published research article in French.
+- `ai`: a Discussion written in French by a language model from that
+  article's title and abstract, at the same length.
+
+### Why the Discussion and not the Introduction
+
+Europe PMC lists 683 open research articles in French for 2012 to 2021. Of
+the 658 on the first result page of each year, 636 are from two journals of
+medicine in Africa. A look at 29 articles, numbers only, showed that the
+recipe of the English corpus does not fit:
+
+| Section | Median length | Median paragraphs | With three paragraphs or more |
+| --- | --- | --- | --- |
+| Introduction | 372 words | 1 | 8 of 29 |
+| Discussion | 1088 words | 5 | 25 of 27 |
+
+The search index also holds no abstract for most of these articles, while
+every one of the 29 has it in its own text. So the Discussion is the human
+text and the abstract is read from the article.
+
+### How the texts were chosen
+
+As for English, with these differences:
+
+- French articles (`LANG:fre`), first published 2012 to 2021. November 2022
+  is still later than the last of them.
+- The section kept is the one titled `Discussion`, wherever it stands. It
+  must have three paragraphs, 300 to 1500 words, and nothing but plain
+  paragraphs.
+- The abstract comes from the article and must have 80 to 400 words. A
+  structured abstract keeps its headings.
+- Both must look French: at least 15% of their words are among 13 common
+  French words. Three articles tagged as French had an abstract that is
+  not.
+- There is no limit per journal, since nearly all candidates share two. No
+  year gives more than 7 articles.
+
+The build examined 102 full texts out of 658 candidates to find 60, from 3
+journals, with a mean length of 1011 words. It downloaded 10 MB.
+
+| Rejected | Articles |
+| --- | --- |
+| Discussion has fewer than three paragraphs | 22 |
+| no section titled Discussion | 7 |
+| Discussion outside 300 to 1500 words | 5 |
+| abstract not in French | 3 |
+| licence not stated as one Creative Commons licence | 1 |
+| Discussion not in French | 1 |
+| Discussion holds more than plain paragraphs | 1 |
+| abstract outside 80 to 400 words | 1 |
+
+### The French AI texts
+
+The prompt, with the length of the human text to the nearest 50 words:
+
+```text
+Rédigez la section Discussion d'un article de recherche dont le titre et le résumé figurent ci-dessous. Elle doit compter environ {words} mots. Répondez uniquement par le texte de la section, sans titre.
+
+Titre : {title}
+
+Résumé : {abstract}
+```
+
+`answer_jobs.py` sent each prompt alone on 15 December 2026, as described
+under "Rebuilding it". Its check showed a one-line prompt going out as 804
+tokens. Asked what it had been given, the model named a role, details of the
+computer (an empty working folder, the date), safety guidance and the account
+e-mail address: nothing about this project. All 60 prompts were answered by
+the model asked, none was set aside and none failed.
+
+| Writer | Development | Held-out |
+| --- | --- | --- |
+| `claude-haiku-5-5` | 8 | 8 |
+| `claude-sonnet-5-5` | 8 | 8 |
+| `claude-opus-5-5` | 7 | 7 |
+| `claude-fable-5-2` | 7 | 7 |
+
+### What the French development half showed
+
+30 AI texts and 30 human texts. Word counts follow the French word rule, in
+which `l'étude` is two words.
+
+| | AI texts | Human texts |
+| --- | --- | --- |
+| Words, median | 1126 | 1040 |
+| Paragraphs, median | 8 | 5 |
+| Texts with six paragraphs or more | 27 | 13 |
+| Common French words, share of all words | 28% to 38% | 29% to 40% |
+| Common English words, share at most | 0.3% | 0.4% |
+
+All 60 are detected as French. In the first 60 words of the human texts the
+share of common French words is 22% at least.
+
+| Signal | AI texts flagged | Human texts flagged | Findings |
+| --- | --- | --- | --- |
+| CNT001 vague-attribution | 29 | 12 | 113 and 13 |
+| STR005 uniform-paragraph-length | 18 | 3 | |
+| STA004 high-lexical-variety, at 0.75 | 13 | 1 | |
+| FMT002 markdown-residue | 7 | 0 | 40 and 0 |
+| LEX002 stock-phrases | 3 | 0 | 3 and 0 |
+| STR001 negative-parallelism | 2 | 2 | 2 and 2 |
+| LEX001 stock-vocabulary | 0 | 1 | 0 and 1 |
+| FMT001 chatbot-boilerplate | 0 | 0 | |
+
+- At least one of STR005, STA004 and FMT002 fires on all 30 AI texts and on 4
+  of the 30 human ones.
+- The Markdown in the AI texts is real: 16 bold spans, 19 in single
+  asterisks such as `*Taenia solium*`, 5 bullet lines. The prompt asked for
+  the text of a section.
+- Both findings of STR001 in the human texts are `non seulement … mais
+  aussi` or `mais également`, used as a plain way to add a second thing.
+
+| Measurement | AI, mean | Human, mean | AI text higher, of pairs measured |
+| --- | --- | --- | --- |
+| Mean sentence length | 27.2 | 29.7 | 11 of 30 |
+| Sentence length variation | 0.41 | 0.44 | 11 of 30 |
+| Short sentences | 0.040 | 0.006 | 28 of 30 |
+| Paragraph length variation | 0.29 | 0.44 | 3 of 13 |
+| Lexical variety | 0.745 | 0.703 | 29 of 30 |
+| Hedging words per 1000 words | 5.1 | 3.7 | 19 of 30 |
+| Em dashes per 1000 words | 0.04 | 0.00 | 1 of 30 |
+
+### What was decided from it
+
+- **Lexical variety, STA004: 0.75 in French.** The measurement runs lower in
+  French: no text of the 60 reaches the English 0.78. At or above 0.74 are 21
+  AI texts and 2 human ones; at 0.75, 13 and 1; at 0.76, 4 and 0.
+- **Paragraph length, STR005: 0.30, as in English.** Below 0.28 are 14 AI
+  texts and 1 human one, below 0.30, 18 and 3, of the 27 and 13 that have six
+  paragraphs. A difference of two human texts is no ground for a French
+  number.
+- **Not set for French: STR002, STR006, FMT003.** No AI text has a sentence
+  length variation below 0.30 and one human text has. An even run of six
+  sentences is in no AI text and one human text. No text has three em dashes.
+- **CNT001: French forms.** A first set of forms modelled on the English ones
+  found one in 18 AI texts and 8 human ones. Reading how the AI texts speak
+  of work they do not name gave the present set: `la littérature`, `de
+  nombreux travaux`, `rapporté dans d'autres`, `bien documenté` and so on.
+  One form was dropped because the human texts use it as often: `a été` with
+  a participle such as `rapporté` (4 AI texts, 3 human ones). 29 of the 30
+  human texts cite by bracketed numbers, which is what suppresses the
+  finding in them.
+- **LEX001, LEX002, FMT001: French lists, not measured.** They were written
+  from what is said of chatbot French and find next to nothing here, as the
+  English lists find next to nothing in the English corpus.
+
+### What was seen and not turned into a signal
+
+- **Short sentences.** The share of sentences of seven words or fewer is
+  higher in the AI text in 28 of 30 pairs; 3% or more of the sentences are
+  short in 19 AI texts and 2 human ones. The human texts here have almost no
+  short sentence at all. In most other kinds of writing people use many, so a
+  signal on this would flag ordinary prose. It stays a measurement.
+- **Words of a careful register.** `enfin` is in 28 AI texts and no human
+  one; `malgré ces limites` in 17 and none; `la généralisation des résultats`
+  in 13 and none; `en revanche`, `il convient`, `met en évidence`, `est
+  cohérent avec` in 9 or 10 and none. Much of this is that every AI text adds
+  a paragraph on the limits of the study and a conclusion, which few of these
+  articles have, and that the models write a more formal French than these
+  authors. A careful human writer uses the same words. Without French human
+  text of other kinds there is no telling the two apart, so none of these is
+  on a list.
+
+### What the French corpus cannot tell you
+
+- **One field, three journals.** The human texts are Discussions of clinical
+  and public-health studies, most from one journal of medicine in Africa.
+  Nothing here says how the signals behave on French from other fields, other
+  countries or other kinds of text.
+- **No other French human writing was measured.** The English thresholds were
+  checked against 754 human texts of other genres. The French ones were not
+  checked against any.
+- **One family of models, with nothing to cite.** As in the English corpus,
+  the AI texts are by Claude models that were given a title and an abstract.
+  A Discussion compares results with published work, so this weighs even more
+  on CNT001 here than in the English Introductions.
+- **Not comparable with the English numbers.** The section, the length and
+  the writers differ.
+- **The language model was not measured.** Scoring the French texts with
+  `gemma4:e4b` was started and stopped: it took about two minutes per block
+  of 800 words on this computer, which is some four hours for the
+  development half. STA001 and STA005 are therefore not set for French.
+- **The judge was not tried on French**, and no French PDF was read.
+
+### French CI limits
+
+`thresholds.fr.json`, checked on both French halves:
+
+| Signal | Human texts, at most | AI texts, at least | In `dev/fr` |
+| --- | --- | --- | --- |
+| CNT001 | 0.55 | 0.70 | 0.40 and 0.97 |
+| STR005 | 0.25 | 0.30 | 0.10 and 0.60 |
+| STA004 | 0.15 | 0.20 | 0.03 and 0.43 |
+| FMT002 | 0.15 | | 0.00 |
+| LEX002 | 0.15 | | 0.00 |
+| STR001 | 0.20 | | 0.07 |
+| LEX001 | 0.20 | | 0.03 |
+| FMT001 | 0.05 | | 0.00 |
+
+One text is more than three points. The CNT001 forms and the STA004
+threshold were set on `dev/fr`, so the held-out half is their first test.
+
+### Rebuilding the French corpus
+
+The same three steps, with `--language fr` and a working folder of its own:
+
+```bash
+.venv/bin/python -I eval/tools/build_corpus.py --language fr select --staging eval/work/fr --pairs 60 --max-fetches 120 --max-megabytes 15
+```
+
+```bash
+.venv/bin/python -I eval/tools/answer_jobs.py --staging eval/work/fr
+```
+
+```bash
+.venv/bin/python -I eval/tools/build_corpus.py --language fr finish --staging eval/work/fr --replace
+```
+
+What holds for `eval/work/` holds for `eval/work/fr/`: do not open its
+`pairs.jsonl`, its `cache/` or its `heldout` job and answer files. On the day
+of the build the Europe PMC service took up to a minute per request and
+answered some with a server error; `select` keeps what it has fetched, so it
+can simply be run again.
 
 ## Adding a text by hand
 

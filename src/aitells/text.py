@@ -1,4 +1,8 @@
-"""Text segmentation: words, sentences and offsets (SPEC section 2)."""
+"""Text segmentation: words, sentences and offsets (SPEC section 2).
+
+The rules for words and sentences depend on the language the text is read in
+(SPEC section 15); offsets, lines and paragraphs do not.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +11,8 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING
+
+from aitells.languages import DEFAULT, LANGUAGES
 
 if TYPE_CHECKING:
     from aitells.judge import Reading
@@ -23,6 +29,59 @@ ABBREVIATIONS = frozenset(
     {"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "e.g", "i.e", "fig", "al", "cf"}
 )
 
+# French: an elided form and the word after its apostrophe are two words.
+ELIDED_FR = ("jusqu", "lorsqu", "puisqu", "quoiqu", "qu", "c", "d", "j", "l", "m", "n", "s", "t")
+WORD_RE_FR = re.compile(
+    rf"(?<![^\W_])(?:{'|'.join(ELIDED_FR)})(?=['’][^\W_])|[^\W_]+(?:['’\-][^\W_]+)*",
+    re.IGNORECASE,
+)
+# French: a closing guillemet, alone or after one space, also closes a sentence.
+_TERMINATOR_RE_FR = re.compile(r"[.!?]+(?:[\"'”’)\]]|[ \u00a0\u202f]?»)*(?=\s|$)")
+_CLOSERS_FR = _CLOSERS + "» \u00a0\u202f"
+ABBREVIATIONS_FR = frozenset(
+    {
+        "mm",
+        "mme",
+        "mlle",
+        "dr",
+        "pr",
+        "prof",
+        "st",
+        "ste",
+        "vs",
+        "e.g",
+        "i.e",
+        "fig",
+        "tab",
+        "al",
+        "cf",
+        "p",
+        "pp",
+        "vol",
+        "chap",
+        "art",
+        "éd",
+        "env",
+        "ex",
+        "ibid",
+    }
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _Rules:
+    word: re.Pattern[str]
+    terminator: re.Pattern[str]
+    closers: str
+    abbreviations: frozenset[str]
+
+
+_RULES = {
+    "en": _Rules(WORD_RE, _TERMINATOR_RE, _CLOSERS, ABBREVIATIONS),
+    "fr": _Rules(WORD_RE_FR, _TERMINATOR_RE_FR, _CLOSERS_FR, ABBREVIATIONS_FR),
+}
+assert set(_RULES) == set(LANGUAGES)
+
 
 @dataclass(frozen=True, slots=True)
 class Span:
@@ -33,8 +92,10 @@ class Span:
 class Document:
     """A text plus lazily computed segmentation."""
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, language: str = DEFAULT) -> None:
         self.text = text
+        self.language = language
+        self._rules = _RULES[language]
         # One score per word when a language model was asked (SPEC section 13).
         self.word_scores: tuple[WordScore, ...] | None = None
         # What a judge pointed out, when one was asked (SPEC section 14).
@@ -42,7 +103,7 @@ class Document:
 
     @cached_property
     def words(self) -> tuple[Span, ...]:
-        return tuple(Span(m.start(), m.end()) for m in WORD_RE.finditer(self.text))
+        return tuple(Span(m.start(), m.end()) for m in self._rules.word.finditer(self.text))
 
     @cached_property
     def paragraphs(self) -> tuple[Span, ...]:
@@ -78,7 +139,7 @@ class Document:
         return tuple(bounds)
 
     def count_words(self, start: int, end: int) -> int:
-        return sum(1 for _ in WORD_RE.finditer(self.text, start, end))
+        return sum(1 for _ in self._rules.word.finditer(self.text, start, end))
 
     def sentence_at(self, offset: int) -> Span | None:
         """The sentence whose span contains ``offset``, if any."""
@@ -104,7 +165,7 @@ class Document:
 
     def _split_paragraph(self, start: int, end: int, out: list[Span]) -> None:
         cursor = start
-        for match in _TERMINATOR_RE.finditer(self.text, start, end):
+        for match in self._rules.terminator.finditer(self.text, start, end):
             if self._is_abbreviation(cursor, match):
                 continue
             self._emit(cursor, match.end(), out)
@@ -112,18 +173,18 @@ class Document:
         self._emit(cursor, end, out)
 
     def _is_abbreviation(self, cursor: int, terminator: re.Match[str]) -> bool:
-        if terminator.group().rstrip(_CLOSERS) != ".":
+        if terminator.group().rstrip(self._rules.closers) != ".":
             return False
         token = _LAST_TOKEN_RE.search(self.text, cursor, terminator.start())
         if token is None:
             return False
         word = token.group()
-        return word.lower() in ABBREVIATIONS or (len(word) == 1 and word.isupper())
+        return word.lower() in self._rules.abbreviations or (len(word) == 1 and word.isupper())
 
     def _emit(self, start: int, end: int, out: list[Span]) -> None:
         while start < end and self.text[start].isspace():
             start += 1
         while end > start and self.text[end - 1].isspace():
             end -= 1
-        if start < end and WORD_RE.search(self.text, start, end):
+        if start < end and self._rules.word.search(self.text, start, end):
             out.append(Span(start, end))

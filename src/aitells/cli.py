@@ -10,6 +10,7 @@ from pathlib import Path
 
 from aitells import docsgen, evaluate
 from aitells.claude_cli import ClaudeJudge, ClaudeLabeller
+from aitells.languages import LANGUAGES
 from aitells.ollama import DEFAULT_URL, OllamaLabeller, OllamaPredictor
 from aitells.paper import analyze_paper, load_paper, render_html
 from aitells.paper.labels import Labeller
@@ -95,6 +96,12 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _add_model_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
+        "--language",
+        choices=("auto", *LANGUAGES),
+        default="auto",
+        help="the language the text is read in (default: auto, which detects it)",
+    )
+    command.add_argument(
         "--model",
         metavar="ollama:NAME",
         help="score every word with this language model, served by Ollama on this computer",
@@ -169,6 +176,11 @@ def _predictor(args: argparse.Namespace) -> tuple[OllamaPredictor | None, Path |
     return predictor, Path(args.model_cache) if args.model_cache else None
 
 
+def _language(args: argparse.Namespace) -> str | None:
+    """The language asked for on the command line; None to detect it."""
+    return None if args.language == "auto" else str(args.language)
+
+
 def _id_list(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
@@ -192,6 +204,7 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
             cache=cache,
             judge=judge,
             judge_cache=judge_cache,
+            language=_language(args),
         )
     except ValueError as error:
         raise _UsageError(str(error)) from error
@@ -232,7 +245,9 @@ def _cmd_eval(args: argparse.Namespace) -> int:
         thresholds = evaluate.load_thresholds(Path(args.thresholds)) if args.thresholds else {}
         predictor, cache = _predictor(args)
         judge, judge_cache = _judge(args)
-        result = evaluate.evaluate(entries, predictor, cache, judge, judge_cache)
+        result = evaluate.evaluate(
+            entries, predictor, cache, judge, judge_cache, language=_language(args)
+        )
     except (OSError, ValueError) as error:  # ManifestError, or a model that cannot be asked
         raise _UsageError(str(error)) from error
     if args.format == "json":
@@ -258,6 +273,7 @@ def _cmd_paper(args: argparse.Namespace) -> int:
             cache=cache,
             judge=judge,
             judge_cache=judge_cache,
+            language=_language(args),
         )
     except OSError as error:
         raise _UsageError(f"cannot read {args.path}: {error}") from error

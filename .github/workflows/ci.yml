@@ -34,3 +34,7 @@ jobs:
         run: aitells eval eval/dev/manifest.jsonl --thresholds eval/thresholds.json
       - name: Evaluate, held-out corpus
         run: aitells eval eval/heldout/manifest.jsonl --thresholds eval/thresholds.json
+      - name: Evaluate, French development corpus
+        run: aitells eval eval/dev/fr/manifest.jsonl --thresholds eval/thresholds.fr.json
+      - name: Evaluate, French held-out corpus
+        run: aitells eval eval/heldout/fr/manifest.jsonl --thresholds eval/thresholds.fr.json

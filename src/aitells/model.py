@@ -80,3 +80,12 @@ class Signal:
     # For a signal that reports what a judge pointed out (SPEC section 14): the
     # judges it was tried with. It runs only with one of them.
     judges: tuple[str, ...] = ()
+    # The languages its lists and numbers were set for (SPEC section 15). It runs
+    # only on a text read in one of them.
+    languages: tuple[str, ...] = ("en",)
+    # Where a language's threshold differs from ``threshold``: (language, value) pairs.
+    other_thresholds: tuple[tuple[str, float], ...] = ()
+
+    def threshold_for(self, language: str) -> float | None:
+        """The threshold for a text read in ``language``."""
+        return dict(self.other_thresholds).get(language, self.threshold)

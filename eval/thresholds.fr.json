@@ -1,0 +1,10 @@
+{
+  "CNT001": {"max_human_hit_rate": 0.55, "min_ai_hit_rate": 0.7},
+  "FMT001": {"max_human_hit_rate": 0.05},
+  "FMT002": {"max_human_hit_rate": 0.15},
+  "LEX001": {"max_human_hit_rate": 0.2},
+  "LEX002": {"max_human_hit_rate": 0.15},
+  "STA004": {"max_human_hit_rate": 0.15, "min_ai_hit_rate": 0.2},
+  "STR001": {"max_human_hit_rate": 0.2},
+  "STR005": {"max_human_hit_rate": 0.25, "min_ai_hit_rate": 0.3}
+}

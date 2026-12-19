@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from aitells.languages import NAMES
 from aitells.measures import MEASURES
 from aitells.model import Signal
 from aitells.registry import all_signals
@@ -49,6 +50,8 @@ def _measurements(signals: list[Signal]) -> list[str]:
         if user and user.threshold is not None:
             direction = "below" if user.flag_when == "below" else "at or above"
             signal = f"{user.id} flags {direction} {user.threshold:.{measure.digits}f}"
+            for code, value in user.other_thresholds:
+                signal += f"; in {NAMES[code]}, {direction} {value:.{measure.digits}f}"
         else:
             signal = "none"
         lines.append(
@@ -67,6 +70,8 @@ def _section(signal: Signal) -> list[str]:
         signal.description,
         "",
         f"**False positives.** {signal.caveat}",
+        "",
+        f"**Languages.** {', '.join(NAMES[code] for code in signal.languages)}.",
     ]
     if signal.models:
         names = ", ".join(f"`{name}`" for name in signal.models)

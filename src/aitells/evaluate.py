@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from aitells.judge import Judge
+from aitells.languages import LANGUAGES
 from aitells.measures import MEASURES, get_measure
 from aitells.predict import Predictor
 from aitells.registry import all_signals, get_signal
@@ -26,6 +27,7 @@ class ManifestError(ValueError):
 class Entry:
     path: Path
     label: str
+    language: str | None = None  # the language the text is read in, when the row says
 
 
 @dataclass(slots=True)
@@ -110,7 +112,10 @@ def load_manifest(manifest: Path) -> list[Entry]:
             raise ManifestError(f"{manifest}:{number}: 'path' must be a non-empty string")
         if label not in LABELS:
             raise ManifestError(f"{manifest}:{number}: 'label' must be one of {LABELS}")
-        entries.append(Entry(manifest.parent / path, label))
+        language = raw.get("language")
+        if language is not None and language not in LANGUAGES:
+            raise ManifestError(f"{manifest}:{number}: 'language' must be one of {LANGUAGES}")
+        entries.append(Entry(manifest.parent / path, label, language))
     return entries
 
 
@@ -144,17 +149,21 @@ def evaluate(
     cache: Path | None = None,
     judge: Judge | None = None,
     judge_cache: Path | None = None,
+    language: str | None = None,
 ) -> EvalResult:
     """Run the signals on every text.
 
-    Those that need a language model or a judge run only when the right one is given.
+    Those that need a language model or a judge run only when the right one is
+    given. A text is read in the language its manifest row names, else in
+    ``language``, else in the one detected from it. A signal's numbers cover
+    the texts it was run on; one that was run on none is left out.
     """
     result = EvalResult(
         model=predictor.name if predictor is not None else None,
         judge=judge.name if judge is not None else None,
     )
     for signal in all_signals():
-        if runs_with(signal, result.model, result.judge):
+        if any(runs_with(signal, result.model, result.judge, code) for code in LANGUAGES):
             result.signals[signal.id] = {label: ClassStats() for label in LABELS}
     for measure in MEASURES:
         result.measurements[measure.id] = {label: MeasureStats() for label in LABELS}
@@ -164,7 +173,12 @@ def evaluate(
         except (OSError, UnicodeDecodeError) as error:
             raise ManifestError(f"cannot read {entry.path}: {error}") from error
         report = analyze(
-            text, predictor=predictor, cache=cache, judge=judge, judge_cache=judge_cache
+            text,
+            predictor=predictor,
+            cache=cache,
+            judge=judge,
+            judge_cache=judge_cache,
+            language=entry.language or language,
         )
         reading = report.document.reading
         result.judge_unread += 1 if reading is not None and reading.unread else 0
@@ -174,6 +188,8 @@ def evaluate(
             counts[finding.signal_id] = counts.get(finding.signal_id, 0) + 1
         result.documents[entry.label] += 1
         for signal_id, by_label in result.signals.items():
+            if signal_id not in report.signals_run:
+                continue  # not set for this text's language
             stats = by_label[entry.label]
             found = counts.get(signal_id, 0)
             stats.documents += 1
@@ -186,6 +202,11 @@ def evaluate(
                 measured = result.measurements[measure.id][entry.label]
                 measured.documents += 1
                 measured.total += value
+    result.signals = {
+        signal_id: by_label
+        for signal_id, by_label in result.signals.items()
+        if any(stats.documents for stats in by_label.values()) or not entries
+    }
     return result
 
 

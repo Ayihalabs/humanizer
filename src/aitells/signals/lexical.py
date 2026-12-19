@@ -93,8 +93,58 @@ STOCK_PHRASES: tuple[str, ...] = (
     "unlock the potential",
 )
 
-_VOCABULARY_RE = phrase_regex(STOCK_VOCABULARY)
-_PHRASES_RE = phrase_regex(STOCK_PHRASES)
+STOCK_VOCABULARY_FR: tuple[str, ...] = (
+    "holistique",
+    "holistiques",
+    "incontournable",
+    "incontournables",
+    "indéniable",
+    "indéniablement",
+    "indéniables",
+    "kaléidoscope",
+    "méticuleuse",
+    "méticuleusement",
+    "méticuleuses",
+    "méticuleux",
+    "multifacette",
+    "multifacettes",
+    "novateur",
+    "novateurs",
+    "novatrice",
+    "novatrices",
+    "pléthore",
+    "primordial",
+    "primordiale",
+    "primordiales",
+    "primordiaux",
+    "tapisserie",
+    "tapisseries",
+)
+
+STOCK_PHRASES_FR: tuple[str, ...] = (
+    "à l'ère du numérique",
+    "dans le monde d'aujourd'hui",
+    "dans un monde en constante évolution",
+    "en constante évolution",
+    "force est de constater",
+    "il convient de noter",
+    "il convient de souligner",
+    "il est important de noter",
+    "il est important de souligner",
+    "il va sans dire",
+    "joue un rôle clé",
+    "joue un rôle crucial",
+    "joue un rôle essentiel",
+    "jouent un rôle clé",
+    "jouent un rôle crucial",
+    "jouent un rôle essentiel",
+    "ouvre la voie",
+    "ouvrent la voie",
+    "plongeons dans",
+)
+
+_VOCABULARY_RE = {"en": phrase_regex(STOCK_VOCABULARY), "fr": phrase_regex(STOCK_VOCABULARY_FR)}
+_PHRASES_RE = {"en": phrase_regex(STOCK_PHRASES), "fr": phrase_regex(STOCK_PHRASES_FR)}
 
 
 def _detect_vocabulary(doc: Document) -> list[Finding]:
@@ -105,7 +155,7 @@ def _detect_vocabulary(doc: Document) -> list[Finding]:
             m.end(),
             f"The word '{m.group().lower()}' is over-represented in AI-generated text.",
         )
-        for m in _VOCABULARY_RE.finditer(doc.text)
+        for m in _VOCABULARY_RE[doc.language].finditer(doc.text)
     ]
 
 
@@ -117,7 +167,7 @@ def _detect_phrases(doc: Document) -> list[Finding]:
             m.end(),
             "This stock phrase is over-represented in AI-generated text.",
         )
-        for m in _PHRASES_RE.finditer(doc.text)
+        for m in _PHRASES_RE[doc.language].finditer(doc.text)
     ]
 
 
@@ -133,12 +183,13 @@ register(
             "human writing of the same kind."
         ),
         caveat=(
-            "Every word on the list is ordinary English and some fields use them "
+            "Every word on the list is an ordinary word and some fields use them "
             "routinely. One occurrence means little; a cluster means more."
         ),
         detect=_detect_vocabulary,
         flagged_examples=("We delve into the intricate details.", "The realms beyond."),
         clean_examples=("An undelved topic.", "They foster kittens."),
+        languages=("en", "fr"),
     )
 )
 
@@ -163,5 +214,6 @@ register(
             "It serves as a testament to her work.",
         ),
         clean_examples=("It is important.", "The landscape was flat."),
+        languages=("en", "fr"),
     )
 )

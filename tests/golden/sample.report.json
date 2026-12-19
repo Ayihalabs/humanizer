@@ -5,6 +5,11 @@
     "words": 102,
     "sentences": 11
   },
+  "language": {
+    "code": "en",
+    "detected": true,
+    "matches": true
+  },
   "model": null,
   "judge": null,
   "measurements": [
